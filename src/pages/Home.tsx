@@ -14,6 +14,7 @@ import {
   Layers,
   GraduationCap,
   BookOpen,
+  UserPlus,
   BarChart3,
   Clock,
   ShieldCheck,
@@ -185,6 +186,36 @@ export default function Home() {
             );
           })}
         </div>
+
+        {/* Shown only to visitors without an account */}
+        {!isLoggedIn && (
+          <div
+            className="flex flex-col gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+            style={{ backgroundColor: t.surface, border: `1.5px dashed ${t.border}` }}
+          >
+            <div>
+              <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 700 }} className="text-[15px] sm:text-[17px]">
+                Don't have an account?
+              </div>
+              <div style={{ color: t.textMuted }} className="mt-0.5 text-[13px] sm:text-sm">
+                Create a free account to save progress, bookmarks and test results.
+              </div>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Btn t={t} icon={UserPlus} onClick={() => navigate("/signup")}>
+                Create account &amp; get started
+              </Btn>
+              <button
+                type="button"
+                onClick={() => navigate("/login")}
+                className="px-2 py-2 text-sm font-bold"
+                style={{ color: t.teal }}
+              >
+                Log in
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Hero Section */}
