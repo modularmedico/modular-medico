@@ -4,6 +4,7 @@ import { ChevronLeft, FileStack, FolderTree, X, ExternalLink, ChevronRight, Chec
 import Spinner from "../components/Spinner";
 import AiExplain from "../components/AiExplain";
 import SaveMcqButton from "../components/SaveMcqButton";
+import ReportMcqButton from "../components/ReportMcqButton";
 import ReviewPrompt from "../components/ReviewPrompt";
 import ResumeModal from "../components/ResumeModal";
 import ContinueBanner from "../components/ContinueBanner";
@@ -432,6 +433,13 @@ export default function PastPaperList() {
                     })
                   }
                 />
+                <div className="flex justify-center">
+                  <ReportMcqButton
+                    t={t}
+                    question={currentMcq}
+                    context={{ subjectId: "past-paper", moduleName: activePaper.description || activePaper.title, block: blockNum, setTitle: activePaper.title }}
+                  />
+                </div>
                 {saved.needsLogin && (
                   <div className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-xs" style={{ backgroundColor: `${t.gold}20`, border: `1.5px solid ${t.gold}` }}>
                     <span>Log in to save MCQs and find them later on the Saved page.</span>

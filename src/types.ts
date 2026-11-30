@@ -360,6 +360,28 @@ export interface TestLeaderboardEntry {
   attempts: number;
 }
 
+/** Any MCQ shape that can be reported (past-paper items may lack an explanation). */
+export type ReportableMcq = Omit<MCQ, "explanation"> & { explanation?: string };
+
+export type McqReportReason = "wrong_answer" | "wrong_explanation" | "typo_unclear" | "other";
+export type McqReportStatus = "open" | "resolved" | "dismissed";
+
+/** A student's "this MCQ is wrong" report. Doc id = `${uid}_${mcqKey}` so one student can report a question once. */
+export interface McqReportDoc {
+  id: string;
+  uid: string;
+  displayName: string;
+  /** Stable hash of the question (utils/mcqKey.ts); reports of the same MCQ share it. */
+  mcqKey: string;
+  question: MCQ;
+  reason: McqReportReason;
+  note: string;
+  context: { subjectId: string; moduleName: string; block: number; setTitle: string };
+  status: McqReportStatus;
+  createdAt: number;
+  resolvedAt: number | null;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Reviews                                                                    */
 /* -------------------------------------------------------------------------- */

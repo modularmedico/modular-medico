@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Flag,
   Trophy,
   PlusCircle,
   Search,
@@ -129,6 +130,8 @@ import MockTestsManager from "../components/admin/MockTestsManager";
 import ReviewsManager from "../components/admin/ReviewsManager";
 import FirebaseUsagePanel from "../components/admin/FirebaseUsagePanel";
 import McqLeaderboard from "../components/admin/McqLeaderboard";
+import McqReportsManager from "../components/admin/McqReportsManager";
+import { subscribeOpenMcqReportCount } from "../services/mcqReports";
 import type { Difficulty, FirestoreLecture, FirestoreOspeBook, FirestoreStudyNote, FirestorePastPaper, FirestoreQuestion, QuestionStatus, SubheadingDoc, TopicDoc, UserProfile } from "../types";
 
 const ADMIN_TABS = [
@@ -145,6 +148,7 @@ const ADMIN_TABS = [
   { id: "test_sessions", label: "Test Sessions", icon: ClipboardList },
   { id: "mock_tests", label: "Mock Tests", icon: ClipboardCheck },
   { id: "reviews", label: "Reviews", icon: MessageSquareHeart },
+  { id: "mcq_reports", label: "MCQ Reports", icon: Flag },
   { id: "mcq_leaderboard", label: "MCQ Leaderboard", icon: Trophy },
   { id: "manage_access", label: "Manage Access", icon: Users },
   { id: "site_stats", label: "Analytics", icon: BarChart3 },
@@ -169,6 +173,8 @@ export default function AdminPanel() {
   const t = isDark ? THEME.dark : THEME.light;
 
   const [activeTab, setActiveTab] = useState<AdminTab>("add_mcq");
+  const [openReports, setOpenReports] = useState(0);
+  useEffect(() => subscribeOpenMcqReportCount(setOpenReports), []);
 
   // Manage Access — every registered account, for the per-user Block unlock
   // grid. Separate from allQuestions' admin-scoped subscription below.
@@ -1591,6 +1597,14 @@ export default function AdminPanel() {
                   style={{ backgroundColor: active ? "rgba(255,255,255,0.25)" : t.surface, color: active ? "#fff" : t.teal }}
                 >
                   {allQuestions.length}
+                </span>
+              )}
+              {tab.id === "mcq_reports" && openReports > 0 && (
+                <span
+                  className="rounded-full px-2 py-0.2 text-[11px] font-mono font-bold"
+                  style={{ backgroundColor: active ? "rgba(255,255,255,0.25)" : t.surface, color: active ? "#fff" : t.red }}
+                >
+                  {openReports}
                 </span>
               )}
               {tab.id === "manage_lecture" && (
@@ -4267,6 +4281,8 @@ export default function AdminPanel() {
       {activeTab === "mock_tests" && <MockTestsManager t={t} />}
 
       {activeTab === "reviews" && <ReviewsManager t={t} />}
+
+      {activeTab === "mcq_reports" && <McqReportsManager t={t} />}
 
       {activeTab === "mcq_leaderboard" && <McqLeaderboard t={t} />}
 

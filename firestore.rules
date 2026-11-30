@@ -120,6 +120,27 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------
+    // "Report this MCQ as wrong". Any signed-in student can CREATE one report per MCQ
+    // (doc id = <uid>_<mcqKey>, so a second report of the same MCQ is an update and is denied).
+    // Only admins can read, resolve/dismiss and delete them (Admin > MCQ Reports).
+    // ---------------------------------------------------------------
+    match /mcq_reports/{reportId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.mcqKey is string
+        && reportId == request.auth.uid + '_' + request.resource.data.mcqKey
+        && request.resource.data.status == 'open'
+        && request.resource.data.reason in ['wrong_answer', 'wrong_explanation', 'typo_unclear', 'other']
+        && request.resource.data.note is string && request.resource.data.note.size() <= 600
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 60
+        && request.resource.data.question is map
+        && request.resource.data.context is map
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'mcqKey', 'question', 'reason', 'note', 'context', 'status', 'createdAt', 'resolvedAt']);
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------
     // Student reviews, sent from the end of a practice session / past paper / test.
     // Any signed-in student can CREATE one (always un-featured, only their own uid).
     // Only reviews an admin marked `featured` are publicly readable (homepage shows

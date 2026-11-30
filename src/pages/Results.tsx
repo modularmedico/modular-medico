@@ -4,6 +4,7 @@ import { Crown, CheckCircle2, XCircle, RotateCcw, Trophy, ChevronDown } from "lu
 import Card from "../components/Card";
 import Pill from "../components/Pill";
 import Btn from "../components/Btn";
+import ReportMcqButton from "../components/ReportMcqButton";
 import AiExplain from "../components/AiExplain";
 import ReviewPrompt from "../components/ReviewPrompt";
 import { THEME, FONT_DISPLAY, FONT_MONO } from "../theme";
@@ -136,6 +137,14 @@ export default function Results() {
                     )}
                     <div className="mt-1">
                       <AiExplain question={q.q} options={q.options} correct={q.correct} selected={a.selected} explanation={q.explanation} />
+                    </div>
+                    <div className="mt-1">
+                      <ReportMcqButton
+                        t={t}
+                        compact
+                        question={q}
+                        context={{ subjectId: setRef.subjectId, moduleName: setRef.moduleName, block: setRef.block, setTitle: setRef.setTitle }}
+                      />
                     </div>
                   </div>
                 )}

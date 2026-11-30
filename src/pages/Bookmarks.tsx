@@ -4,6 +4,7 @@ import { Bookmark, BookmarkX, CheckCircle2, ChevronDown, User } from "lucide-rea
 import Card from "../components/Card";
 import Btn from "../components/Btn";
 import AiExplain from "../components/AiExplain";
+import ReportMcqButton from "../components/ReportMcqButton";
 import { THEME, FONT_DISPLAY, FONT_MONO } from "../theme";
 import { useAppStore } from "../store/useAppStore";
 import { subscribeBookmarks, removeBookmark } from "../services/firestore";
@@ -110,6 +111,14 @@ export default function Bookmarks() {
                         correct={b.question.correct}
                         selected={null}
                         explanation={b.question.explanation}
+                      />
+                    </div>
+                    <div className="mt-1">
+                      <ReportMcqButton
+                        t={t}
+                        compact
+                        question={b.question}
+                        context={{ subjectId: b.subjectId, moduleName: b.moduleName, block: b.block }}
                       />
                     </div>
                   </div>

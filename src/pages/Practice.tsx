@@ -26,6 +26,7 @@ import Pill from "../components/Pill";
 import Btn from "../components/Btn";
 import Spinner from "../components/Spinner";
 import SaveMcqButton from "../components/SaveMcqButton";
+import ReportMcqButton from "../components/ReportMcqButton";
 import EndTestModal from "../components/EndTestModal";
 import { useSavedMcqs } from "../hooks/useSavedMcqs";
 import { mcqKey } from "../utils/mcqKey";
@@ -318,6 +319,16 @@ export default function Practice() {
     />
   );
 
+  const reportBtn = (idx: number, compact = false, full = false) => (
+    <ReportMcqButton
+      t={t}
+      compact={compact}
+      full={full}
+      question={setRef.questions[idx]}
+      context={{ ...saveCtx, setTitle: setRef.setTitle }}
+    />
+  );
+
   // Fetches an AI-generated explanation from our own /api/ai-explain endpoint, which
   // proxies the request to OpenRouter (server-side key) and tries several free models.
   const askAi = async (mode: AiMode) => {
@@ -535,6 +546,7 @@ export default function Practice() {
                       </button>
                     )}
                     {saveBtn(qIdx)}
+                    {reportBtn(qIdx, true)}
                   </div>
                 </div>
               );
@@ -875,7 +887,10 @@ export default function Practice() {
         </div>
       )}
 
-      <div className="flex justify-center">{saveBtn(qIndex, true)}</div>
+      <div className="flex flex-col items-center gap-2">
+        <div className="w-full">{saveBtn(qIndex, true)}</div>
+        {reportBtn(qIndex)}
+      </div>
       {saved.needsLogin && (
         <div className="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm" style={{ backgroundColor: `${t.gold}20`, border: `1.5px solid ${t.gold}` }}>
           <span>Log in to save MCQs and find them later on the Saved page.</span>
