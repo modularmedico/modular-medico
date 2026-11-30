@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Trophy,
   PlusCircle,
   Search,
   CheckCircle2,
@@ -127,6 +128,7 @@ import TestSessionsManager from "../components/admin/TestSessionsManager";
 import MockTestsManager from "../components/admin/MockTestsManager";
 import ReviewsManager from "../components/admin/ReviewsManager";
 import FirebaseUsagePanel from "../components/admin/FirebaseUsagePanel";
+import McqLeaderboard from "../components/admin/McqLeaderboard";
 import type { Difficulty, FirestoreLecture, FirestoreOspeBook, FirestoreStudyNote, FirestorePastPaper, FirestoreQuestion, QuestionStatus, SubheadingDoc, TopicDoc, UserProfile } from "../types";
 
 const ADMIN_TABS = [
@@ -143,6 +145,7 @@ const ADMIN_TABS = [
   { id: "test_sessions", label: "Test Sessions", icon: ClipboardList },
   { id: "mock_tests", label: "Mock Tests", icon: ClipboardCheck },
   { id: "reviews", label: "Reviews", icon: MessageSquareHeart },
+  { id: "mcq_leaderboard", label: "MCQ Leaderboard", icon: Trophy },
   { id: "manage_access", label: "Manage Access", icon: Users },
   { id: "site_stats", label: "Analytics", icon: BarChart3 },
   { id: "firebase_usage", label: "Firebase Usage", icon: HardDrive },
@@ -4264,6 +4267,8 @@ export default function AdminPanel() {
       {activeTab === "mock_tests" && <MockTestsManager t={t} />}
 
       {activeTab === "reviews" && <ReviewsManager t={t} />}
+
+      {activeTab === "mcq_leaderboard" && <McqLeaderboard t={t} />}
 
       {activeTab === "manage_access" && (
         <div className="flex flex-col gap-5">

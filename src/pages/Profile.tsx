@@ -10,7 +10,8 @@ import Card from "../components/Card";
 import Btn from "../components/Btn";
 import { THEME, FONT_DISPLAY, FONT_BODY, FONT_MONO } from "../theme";
 import { useAppStore, useIsPremium } from "../store/useAppStore";
-import { fetchAllUserAttempts } from "../services/firestore";
+import { fetchAllUserAttempts, syncMcqTotalFromAttempts } from "../services/firestore";
+import Achievements from "../components/Achievements";
 import { logOut } from "../services/auth";
 import { SUBJECT_LIST, SUBJECT_META } from "../data/subjects";
 import type { AttemptRecord } from "../types";
@@ -35,6 +36,8 @@ export default function Profile() {
     fetchAllUserAttempts(uid).then(data => {
       setAttempts(data);
       setLoading(false);
+      // One-time backfill for students who practised before achievements existed.
+      syncMcqTotalFromAttempts(uid, data).catch(() => {});
     });
   }, [uid]);
 
@@ -204,6 +207,10 @@ export default function Profile() {
             </div>
           </Card>
         </div>
+      </div>
+
+      <div className="mx-auto w-full max-w-xl">
+        <Achievements t={t} total={profile?.totalMcqsSolved ?? 0} unlocked={profile?.achievements} />
       </div>
 
       <div className="h-px w-full my-4" style={{ backgroundColor: t.border }} />

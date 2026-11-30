@@ -218,6 +218,12 @@ export interface UserProfile {
   premium: boolean;
   premiumExpiry: number | null;
   isAdmin?: boolean;
+  /** Lifetime count of MCQs the student actually answered (skipped ones don't count). Drives achievements + the admin leaderboard. */
+  totalMcqsSolved?: number;
+  /** Milestone -> unix ms it was unlocked, e.g. { "100": 1730000000000 }. See services/achievements.ts. */
+  achievements?: Record<string, number>;
+  /** When the student last solved MCQs (leaderboard tie-break / "last active"). */
+  lastMcqAt?: number;
   /**
    * Per-account Block access override, set only by an admin from the "Manage
    * Access" admin tab. Block numbers listed here (1..15) are unlocked for this
@@ -260,6 +266,8 @@ export interface AttemptRecord {
   block: number;
   setTitle: string;
   total: number;
+  /** Questions actually answered (total minus skipped/unanswered). Older attempts don't have this; fall back to `total`. */
+  answered?: number;
   correct: number;
   scorePct: number;
   createdAt: number;

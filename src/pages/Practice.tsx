@@ -282,6 +282,7 @@ export default function Practice() {
         block: setRef.block,
         setTitle: setRef.setTitle,
         total: answers.length,
+        answered: answers.filter((a) => a.selected !== null && a.selected !== undefined).length,
         correct: correctCount,
         scorePct: Math.round((correctCount / answers.length) * 100),
       }).catch(() => {

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Wand2, Lock, Loader2 } from "lucide-react";
+import { Wand2, Loader2 } from "lucide-react";
 import Card from "../components/Card";
 import Pill from "../components/Pill";
 import Btn from "../components/Btn";
 import Toggle from "../components/Toggle";
 import { THEME, FONT_DISPLAY, FONT_MONO } from "../theme";
-import { useAppStore, useIsLoggedIn, useIsPremium } from "../store/useAppStore";
+import { useAppStore } from "../store/useAppStore";
 import { SUBJECT_LIST, SUBJECT_META } from "../data/subjects";
 import { db } from "../firebase";
 import { DEFAULT_QUESTIONS } from "../data/defaultCurriculum";
@@ -19,8 +19,6 @@ export default function Builder() {
   const isDark = useAppStore((s) => s.isDark);
   const startSession = useAppStore((s) => s.startSession);
   const { guard, modal } = useStartGuard();
-  const isLoggedIn = useIsLoggedIn();
-  const isPremium = useIsPremium();
   const t = isDark ? THEME.dark : THEME.light;
 
   const [picked, setPicked] = useState<string[]>([SUBJECT_LIST[0]]);
@@ -61,7 +59,7 @@ export default function Builder() {
   const available = useMemo(() => pool, [pool]);
 
   const generate = () => {
-    if (!isPremium || available.length === 0) return;
+    if (available.length === 0) return;
     const shuffled = [...available].sort(() => Math.random() - 0.5).slice(0, count);
     const config: PracticeConfig = { mode: "traditional", timing: timeLimit ? "timed" : "untimed", spacedRep: true, difficultyFilter: "all" };
     guard(() => {
@@ -84,23 +82,10 @@ export default function Builder() {
     <div className="mx-auto flex max-w-lg flex-col gap-6">
       <div>
         <h1 style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 26 }}>Build a custom quiz</h1>
-        <p style={{ color: t.textMuted, fontSize: 14, marginTop: 2 }}>Mix subjects, set a length, generate. Premium feature.</p>
+        <p style={{ color: t.textMuted, fontSize: 14, marginTop: 2 }}>Mix subjects, set a length, generate. Free for everyone.</p>
       </div>
 
-      {!isPremium && (
-        <Card t={t} style={{ borderColor: t.gold }}>
-          <div className="mb-2 flex items-center gap-2">
-            <Lock size={15} color={t.gold} />
-            <span style={{ fontFamily: FONT_DISPLAY, fontWeight: 600, fontSize: 14 }}>Premium feature</span>
-          </div>
-          <p className="mb-4 text-sm" style={{ color: t.textMuted }}>The custom quiz builder is part of Premium.</p>
-          <Btn t={t} full onClick={() => navigate(isLoggedIn ? "/paywall" : "/signup")}>
-            {isLoggedIn ? "Upgrade to Premium" : "Create free account"}
-          </Btn>
-        </Card>
-      )}
-
-      <Card t={t} style={!isPremium ? { opacity: 0.5, pointerEvents: "none" } : {}}>
+      <Card t={t}>
         <span className="mb-3 block text-xs font-bold uppercase tracking-wide" style={{ color: t.textFaint }}>
           Subjects
         </span>
@@ -113,7 +98,7 @@ export default function Builder() {
         </div>
       </Card>
 
-      <Card t={t} className="flex flex-col gap-5" style={!isPremium ? { opacity: 0.5, pointerEvents: "none" } : {}}>
+      <Card t={t} className="flex flex-col gap-5">
         <div>
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wide" style={{ color: t.textFaint }}>
@@ -146,7 +131,7 @@ export default function Builder() {
         </p>
       </Card>
 
-      <Btn t={t} full icon={loading ? Loader2 : Wand2} spin={loading} disabled={!isPremium || available.length === 0 || loading} onClick={generate}>
+      <Btn t={t} full icon={loading ? Loader2 : Wand2} spin={loading} disabled={available.length === 0 || loading} onClick={generate}>
         Generate quiz
       </Btn>
       {modal}

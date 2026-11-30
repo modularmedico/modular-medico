@@ -9,7 +9,6 @@ import { useAppStore, useIsPremium } from "../store/useAppStore";
 const PERKS = [
   "Every MBBS subject, every module, and every block (Blocks 1–15)",
   "Full question bank with high-yield clinical vignettes",
-  "Custom quiz builder across all subjects",
   "Spaced repetition across your complete session history",
   "Streaks, daily goals & weak-topic accuracy heatmap",
 ];
@@ -66,7 +65,7 @@ export default function Paywall() {
           <p style={{ color: t.textMuted, fontSize: 14, marginTop: 4 }}>
             {isMaster
               ? "Signed in with admin access. All question sets, modules, and admin controls are completely unlocked."
-              : "All subjects, blocks 1–15, custom quiz builders, and spaced repetition are unlocked."}
+              : "All subjects, blocks 1–15, and spaced repetition are unlocked."}
           </p>
         </div>
 

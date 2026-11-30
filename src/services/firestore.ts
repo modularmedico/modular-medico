@@ -17,6 +17,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 import type { AttemptRecord, BookmarkRecord, MCQ, UserProfile } from "../types";
+import { newlyUnlocked } from "./achievements";
 
 const todayStr = () => new Date().toISOString().slice(0, 10); // YYYY-MM-DD
 const daysBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86400000);
@@ -89,6 +90,13 @@ export async function recordQuizAttempt(
     const sameDayGoal = data?.dailyGoalDate === today;
     const dailyGoalCount = (sameDayGoal ? data?.dailyGoalCount ?? 0 : 0) + attempt.total;
 
+    // Achievements: lifetime MCQs answered (skipped ones don't count) + any milestone just crossed.
+    const solvedNow = attempt.answered ?? attempt.total;
+    const totalMcqsSolved = (data?.totalMcqsSolved ?? 0) + solvedNow;
+    const achievements = { ...(data?.achievements ?? {}) };
+    const nowMs = Date.now();
+    for (const m of newlyUnlocked(totalMcqsSolved, achievements)) achievements[String(m)] = nowMs;
+
     tx.set(
       userRef,
       {
@@ -96,6 +104,9 @@ export async function recordQuizAttempt(
         lastActiveDate: today,
         dailyGoalDate: today,
         dailyGoalCount,
+        totalMcqsSolved,
+        achievements,
+        lastMcqAt: nowMs,
       },
       { merge: true }
     );
@@ -182,4 +193,26 @@ export async function fetchAllUserAttempts(uid: string): Promise<AttemptRecord[]
     console.error("Failed to fetch all attempts:", err);
     return [];
   }
+}
+
+/**
+ * Self-healing backfill for students who practised before achievements existed: if the sum of
+ * their saved attempts is higher than the stored counter, raise the counter (and unlock any
+ * milestones it now covers). Never lowers the counter. Returns true if it wrote anything.
+ */
+export async function syncMcqTotalFromAttempts(uid: string, attempts: AttemptRecord[]): Promise<boolean> {
+  const sum = attempts.reduce((n, a) => n + (a.answered ?? a.total), 0);
+  if (sum <= 0) return false;
+  const userRef = doc(db, "users", uid);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(userRef);
+    if (!snap.exists()) return false;
+    const data = snap.data() as UserProfile;
+    if ((data.totalMcqsSolved ?? 0) >= sum) return false;
+    const achievements = { ...(data.achievements ?? {}) };
+    const lastAttempt = attempts.reduce((m, a) => Math.max(m, a.createdAt), 0) || Date.now();
+    for (const m of newlyUnlocked(sum, achievements)) achievements[String(m)] = lastAttempt;
+    tx.set(userRef, { totalMcqsSolved: sum, achievements, lastMcqAt: data.lastMcqAt ?? lastAttempt }, { merge: true });
+    return true;
+  });
 }

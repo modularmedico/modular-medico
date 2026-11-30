@@ -33,6 +33,7 @@ import Pill from "../components/Pill";
 import Card from "../components/Card";
 import Btn from "../components/Btn";
 import ContinueBanner from "../components/ContinueBanner";
+import Achievements from "../components/Achievements";
 import { subscribeFeaturedReviews } from "../services/reviews";
 import type { ReviewDoc } from "../types";
 import { THEME, FONT_DISPLAY } from "../theme";
@@ -132,6 +133,7 @@ export default function Home() {
   const isLoggedIn = useIsLoggedIn();
   const isPremium = useIsPremium();
   const t = isDark ? THEME.dark : THEME.light;
+  const profile = useAppStore((s) => s.profile);
   const [openFaq, setOpenFaq] = useState(0);
   // Up to 5 reviews hand-picked by the admin (Admin > Reviews > "Show on homepage").
   const [reviews, setReviews] = useState<ReviewDoc[]>([]);
@@ -141,6 +143,13 @@ export default function Home() {
     <div className="flex flex-col gap-16 pb-8">
       {/* Unfinished MCQ practice / past paper -> one tap to pick it back up (localStorage) */}
       <ContinueBanner kinds={["mcq", "paper"]} />
+
+      {/* MCQ milestones (100 / 500 / 1000 / 5000) for signed-in students */}
+      {isLoggedIn && (
+        <section className="-mb-8">
+          <Achievements t={t} total={profile?.totalMcqsSolved ?? 0} unlocked={profile?.achievements} compact />
+        </section>
+      )}
 
       {/* First thing students see: the 3 main boxes */}
       <section className="flex flex-col gap-4">
@@ -251,8 +260,8 @@ export default function Home() {
             <Btn t={t} icon={ArrowRight} onClick={() => navigate("/browse/mcqs")}>
               {START_PRACTICE_CTA}
             </Btn>
-            <Btn t={t} variant="ghost" onClick={() => navigate(isLoggedIn ? "/builder" : "/login")}>
-              {isLoggedIn ? "Build a Custom Quiz" : "Create Free Account"}
+            <Btn t={t} variant="ghost" onClick={() => navigate("/builder")}>
+              Build a Custom Quiz
             </Btn>
           </div>
 
@@ -455,9 +464,6 @@ export default function Home() {
               </li>
               <li className="flex items-center gap-3">
                 <Check size={16} color={t.green} /> Active Spaced Repetition engine
-              </li>
-              <li className="flex items-center gap-3">
-                <Check size={16} color={t.green} /> Custom Quiz Builder by topic &amp; difficulty
               </li>
               <li className="flex items-center gap-3">
                 <Check size={16} color={t.green} /> Bookmark review, study streaks &amp; history
