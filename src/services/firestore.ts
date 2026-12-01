@@ -23,7 +23,12 @@ const todayStr = () => new Date().toISOString().slice(0, 10); // YYYY-MM-DD
 const daysBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86400000);
 
 /** Creates the user's profile document on first sign-in/sign-up, if it doesn't exist yet. */
-export async function ensureUserProfile(uid: string, email: string, displayName: string) {
+export async function ensureUserProfile(
+  uid: string,
+  email: string,
+  displayName: string,
+  extra: { college?: string; mbbsYear?: string } = {}
+) {
   const ref = doc(db, "users", uid);
   const snap = await getDoc(ref);
   if (!snap.exists()) {
@@ -38,6 +43,8 @@ export async function ensureUserProfile(uid: string, email: string, displayName:
       dailyGoalCount: 0,
       premium: false,
       premiumExpiry: null,
+      ...(extra.college ? { college: extra.college } : {}),
+      ...(extra.mbbsYear ? { mbbsYear: extra.mbbsYear } : {}),
     };
     await setDoc(ref, profile);
   }

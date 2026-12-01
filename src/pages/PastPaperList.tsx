@@ -24,6 +24,7 @@ import { THEME, FONT_DISPLAY } from "../theme";
 import { useAppStore, useIsLoggedIn, useIsPaperBlockUnlocked } from "../store/useAppStore";
 import { paperIsPlaceable } from "./hubShared";
 import { subscribePublishedPastPapers, toDrivePreviewUrl } from "../services/pastPapers";
+import { recordMcqsSolved } from "../services/mcqAnalytics";
 import type { FirestorePastPaper, PaperProgress } from "../types";
 
 /** Past Papers for one (Block, Subheading) pair — the actual list of exam papers. */
@@ -36,6 +37,8 @@ export default function PastPaperList() {
 
   const isDark = useAppStore((s) => s.isDark);
   const isLoggedIn = useIsLoggedIn();
+  const uid = useAppStore((s) => s.uid);
+  const isAdmin = useAppStore((s) => s.isAdmin);
   const paperBlockOpen = useIsPaperBlockUnlocked(blockNum);
   const t = isDark ? THEME.dark : THEME.light;
 
@@ -383,7 +386,17 @@ export default function PastPaperList() {
                     return (
                       <button
                         key={optIdx}
-                        onClick={() => setAnswers((prev) => ({ ...prev, [mcqIndex]: optIdx }))}
+                        onClick={() => {
+                          // Count the MCQ in admin analytics the first time it is answered (not on re-opens).
+                          if (uid && !isAdmin && activePaper && answers[mcqIndex] === undefined) {
+                            void recordMcqsSolved([{ q: currentMcq.q, options: currentMcq.options, isCorrect }], {
+                              subjectId: "past-paper",
+                              moduleName: activePaper.description || activePaper.title,
+                              block: blockNum,
+                            });
+                          }
+                          setAnswers((prev) => ({ ...prev, [mcqIndex]: optIdx }));
+                        }}
                         disabled={showAns}
                         className="flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition-all"
                         style={{

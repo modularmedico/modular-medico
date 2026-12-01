@@ -15,9 +15,10 @@ export function subscribeAuth(callback: (user: User | null) => void) {
   return onAuthStateChanged(getFirebaseAuth(), callback);
 }
 
-export async function signUp(name: string, email: string, password: string) {
+export async function signUp(name: string, email: string, password: string, college: string, mbbsYear: string) {
   const cleanEmail = email.trim();
   const cleanName = name.trim();
+  const cleanCollege = college.trim().slice(0, 100);
 
   const cred = await createUserWithEmailAndPassword(getFirebaseAuth(), cleanEmail, password);
   if (cleanName) {
@@ -28,7 +29,7 @@ export async function signUp(name: string, email: string, password: string) {
     }
   }
   try {
-    await ensureUserProfile(cred.user.uid, cleanEmail, cleanName);
+    await ensureUserProfile(cred.user.uid, cleanEmail, cleanName, { college: cleanCollege, mbbsYear });
   } catch (e) {
     console.warn("Firestore profile initialization skipped or offline:", e);
   }
@@ -45,6 +46,8 @@ export async function signUp(name: string, email: string, password: string) {
     dailyGoalCount: 0,
     premium: false,
     premiumExpiry: null,
+    college: cleanCollege,
+    mbbsYear,
   };
   useAppStore.getState().setAuthUser(cred.user.uid, cleanEmail, cleanName || "Student");
   useAppStore.getState().setProfile(initialProfile);

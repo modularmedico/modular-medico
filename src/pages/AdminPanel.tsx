@@ -47,6 +47,7 @@ import {
   ClipboardCheck,
   MessageSquareHeart,
 } from "lucide-react";
+import McqActivityPanel from "../components/admin/McqActivityPanel";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import Card from "../components/Card";
 import Pill from "../components/Pill";
@@ -4607,6 +4608,8 @@ export default function AdminPanel() {
                 </Card>
               </div>
 
+
+              <McqActivityPanel t={t} />
 
               {/* Test Series: how many students attempted tests */}
               <Card t={t} style={{ backgroundColor: t.surface, border: `1.5px solid ${t.border}` }}>

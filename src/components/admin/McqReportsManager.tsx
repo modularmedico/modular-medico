@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clipboard, Flag, Loader2, RotateCcw, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clipboard, Flag, Loader2, Pencil, RotateCcw, Trash2, XCircle } from "lucide-react";
 import Card from "../Card";
 import Pill from "../Pill";
 import { FONT_DISPLAY, FONT_MONO, type ThemeTokens } from "../../theme";
 import { SUBJECT_META } from "../../data/subjects";
-import { REASON_LABEL, deleteMcqReport, setMcqReportStatus, subscribeAllMcqReports } from "../../services/mcqReports";
+import McqInlineEditor from "./McqInlineEditor";
+import { REASON_LABEL, deleteMcqReport, setMcqReportStatus, subscribeAllMcqReports, updateReportQuestion } from "../../services/mcqReports";
+import { deleteMcqEverywhere, describeCopies, totalCopies, updateMcqEverywhere } from "../../services/mcqEditor";
 import type { McqReportDoc, McqReportStatus } from "../../types";
 
 type Filter = McqReportStatus | "all";
@@ -27,7 +29,9 @@ export default function McqReportsManager({ t }: { t: ThemeTokens }) {
   const [filter, setFilter] = useState<Filter>("open");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(
     () =>
@@ -64,6 +68,7 @@ export default function McqReportsManager({ t }: { t: ThemeTokens }) {
 
   const run = async (id: string, fn: () => Promise<void>) => {
     setBusyId(id);
+    setInfo(null);
     try {
       await fn();
       setNotice(null);
@@ -84,10 +89,28 @@ export default function McqReportsManager({ t }: { t: ThemeTokens }) {
     }
   };
 
+  const removeMcq = (r: McqReportDoc) => {
+    if (!window.confirm("Remove this MCQ from the app? It will be deleted from the question bank, past papers, tests and mock tests. This cannot be undone.")) return;
+    run(r.id, async () => {
+      const c = await deleteMcqEverywhere(r.question, r.context.subjectId);
+      await setMcqReportStatus(r.id, "resolved");
+      setInfo(totalCopies(c) ? `MCQ removed (${describeCopies(c)}).` : "No copy of this MCQ was found in the database - report marked resolved.");
+    });
+  };
+
   const statusTone = (s: McqReportStatus) => (s === "open" ? "red" : s === "resolved" ? "green" : "muted");
 
   return (
     <div className="flex flex-col gap-5">
+      {info && (
+        <div
+          className="flex items-center justify-between rounded-xl px-4 py-3 text-sm font-bold"
+          style={{ backgroundColor: `${t.green}22`, border: `1.5px solid ${t.green}`, color: t.green }}
+        >
+          <span>{info}</span>
+          <button onClick={() => setInfo(null)} className="text-xs opacity-75 hover:opacity-100">Dismiss</button>
+        </div>
+      )}
       {notice && (
         <div
           className="flex items-center justify-between rounded-xl px-4 py-3 text-sm font-bold"
@@ -122,8 +145,7 @@ export default function McqReportsManager({ t }: { t: ThemeTokens }) {
           </div>
         </div>
         <p className="mt-2 text-xs" style={{ color: t.textFaint }}>
-          Students send these with the "Report as wrong" button on every question. Fix the MCQ in <b>Manage MCQs &amp; Bank</b> (use
-          "Copy question" to find it), then mark the report resolved.
+          Students send these with the "Report as wrong" button on every question. Use <b>Edit MCQ</b> to fix the question, options, key or explanation right here (it updates every copy in the bank, past papers and tests), or <b>Remove MCQ</b> to delete it.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {(["open", "resolved", "dismissed", "all"] as const).map((k) => (
@@ -171,6 +193,22 @@ export default function McqReportsManager({ t }: { t: ThemeTokens }) {
                   </span>
                 </div>
 
+                {editingId === r.id ? (
+                  <McqInlineEditor
+                    t={t}
+                    question={r.question}
+                    subjectId={r.context.subjectId}
+                    onCancel={() => setEditingId(null)}
+                    onSave={async (edit, resolveAfter) => {
+                      const c = await updateMcqEverywhere(r.question, edit, r.context.subjectId);
+                      await updateReportQuestion(r.id, { ...r.question, ...edit });
+                      if (resolveAfter) await setMcqReportStatus(r.id, "resolved");
+                      setEditingId(null);
+                      setInfo(totalCopies(c) ? `MCQ updated (${describeCopies(c)}).` : "Report updated, but no copy of this MCQ was found in the database.");
+                    }}
+                  />
+                ) : (
+                <>
                 <p className="text-sm font-bold" style={{ lineHeight: 1.5 }}>{r.question.q}</p>
 
                 <div className="flex flex-col gap-1.5 rounded-2xl p-3" style={{ backgroundColor: t.surfaceAlt }}>
@@ -188,6 +226,8 @@ export default function McqReportsManager({ t }: { t: ThemeTokens }) {
                     <p className="mt-1 text-xs" style={{ color: t.textMuted, lineHeight: 1.6 }}>{r.question.explanation}</p>
                   )}
                 </div>
+                </>
+                )}
 
                 {r.note && (
                   <div className="rounded-xl p-3 text-xs" style={{ border: `1.5px dashed ${t.red}77`, color: t.text, lineHeight: 1.6 }}>
@@ -229,6 +269,22 @@ export default function McqReportsManager({ t }: { t: ThemeTokens }) {
                     </button>
                   )}
                   <button
+                    disabled={busy || editingId === r.id}
+                    onClick={() => setEditingId(r.id)}
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold disabled:opacity-50"
+                    style={{ color: t.purpleStrong, border: `1.5px solid ${t.purpleStrong}` }}
+                  >
+                    <Pencil size={14} /> Edit MCQ
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() => removeMcq(r)}
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold disabled:opacity-50"
+                    style={{ color: t.red, border: `1.5px solid ${t.red}66` }}
+                  >
+                    <Trash2 size={14} /> Remove MCQ
+                  </button>
+                  <button
                     onClick={() => copyQuestion(r)}
                     className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
                     style={{ color: t.teal, border: `1.5px solid ${t.border}` }}
@@ -243,6 +299,7 @@ export default function McqReportsManager({ t }: { t: ThemeTokens }) {
                     className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold disabled:opacity-50"
                     style={{ color: t.red }}
                     aria-label="Delete report"
+                    title="Delete report only"
                   >
                     {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                   </button>

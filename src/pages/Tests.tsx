@@ -51,6 +51,7 @@ export default function Tests() {
   const leaderboardTestId = searchParams.get("test");
   const uid = useAppStore((s) => s.uid);
   const displayName = useAppStore((s) => s.displayName || s.profile?.displayName || "Student");
+  const profileCollege = useAppStore((s) => s.profile?.college ?? "");
   const isDark = useAppStore((s) => s.isDark);
   const startSession = useAppStore((s) => s.startSession);
   const canAccess = useCanAccessTestSeries();
@@ -492,7 +493,7 @@ export default function Tests() {
       {detailsPrompt && (
         <TestStartModal
           testName={detailsPrompt.name}
-          initial={loadParticipant() ?? { name: displayName === "Student" ? "" : displayName, college: "" }}
+          initial={loadParticipant() ?? { name: displayName === "Student" ? "" : displayName, college: profileCollege }}
           busy={startingId === detailsPrompt.id}
           onClose={() => setDetailsPrompt(null)}
           onSubmit={(who) => confirmStart(detailsPrompt, who)}

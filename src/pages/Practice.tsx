@@ -35,6 +35,7 @@ import { useAppStore } from "../store/useAppStore";
 import { SUBJECT_META } from "../data/subjects";
 import { recordQuizAttempt } from "../services/firestore";
 import { finishTestAttempt } from "../services/testLeaderboard";
+import { recordMcqsSolved } from "../services/mcqAnalytics";
 import type { AnswerRecord } from "../types";
 
 type AiMode = "simple" | "analogy" | "mnemonic" | "depth";
@@ -289,6 +290,14 @@ export default function Practice() {
       }).catch(() => {
         /* non-fatal — the local result still shows even if the write fails */
       });
+    }
+    // Per-MCQ + time-of-day analytics for the admin (answered MCQs only; admin previews aren't counted).
+    if (uid && !isAdmin) {
+      const solved = setRef.questions
+        .map((mq, i) => ({ mq, a: answers[i] }))
+        .filter(({ a }) => a.selected !== null && a.selected !== undefined)
+        .map(({ mq, a }) => ({ q: mq.q, options: mq.options, isCorrect: a.correct }));
+      void recordMcqsSolved(solved, { subjectId: setRef.subjectId, moduleName: setRef.moduleName, block: setRef.block });
     }
     // Test Series sessions also post their score to the leaderboard (admin previews don't).
     if (uid && !isAdmin && setRef.moduleId.startsWith("test-")) {

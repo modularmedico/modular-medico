@@ -1,7 +1,7 @@
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { mcqKey } from "../utils/mcqKey";
-import type { McqReportDoc, McqReportReason, McqReportStatus, ReportableMcq } from "../types";
+import type { MCQ, McqReportDoc, McqReportReason, McqReportStatus, ReportableMcq } from "../types";
 
 /**
  * "Report this MCQ as wrong". Students create (once per MCQ, enforced by the doc id + rules);
@@ -11,14 +11,18 @@ const COL = "mcq_reports";
 export const MAX_REPORT_NOTE_CHARS = 500;
 
 export const REPORT_REASONS: { id: McqReportReason; label: string }[] = [
-  { id: "wrong_answer", label: "The marked correct answer is wrong" },
-  { id: "wrong_explanation", label: "The explanation is wrong" },
+  { id: "wrong_answer", label: "Key is wrong" },
+  { id: "wrong_statement", label: "Statement is wrong" },
+  { id: "wrong_explanation", label: "Explanation is wrong" },
+  { id: "out_of_syllabus", label: "Out of syllabus" },
   { id: "typo_unclear", label: "Typo or unclear wording" },
   { id: "other", label: "Something else" },
 ];
 export const REASON_LABEL: Record<McqReportReason, string> = {
-  wrong_answer: "Wrong answer",
+  wrong_answer: "Key is wrong",
+  wrong_statement: "Statement wrong",
   wrong_explanation: "Wrong explanation",
+  out_of_syllabus: "Out of syllabus",
   typo_unclear: "Typo / unclear",
   other: "Other",
 };
@@ -117,6 +121,18 @@ export function subscribeOpenMcqReportCount(cb: (n: number) => void) {
 
 export async function setMcqReportStatus(id: string, status: McqReportStatus): Promise<void> {
   await updateDoc(doc(db, COL, id), { status, resolvedAt: status === "open" ? null : Date.now() });
+}
+
+/** Admin: keep the report's snapshot in sync after the MCQ itself was edited. */
+export async function updateReportQuestion(id: string, question: MCQ): Promise<void> {
+  await updateDoc(doc(db, COL, id), {
+    question: {
+      q: question.q,
+      options: question.options,
+      correct: question.correct,
+      explanation: question.explanation || "",
+    },
+  });
 }
 
 export async function deleteMcqReport(id: string): Promise<void> {

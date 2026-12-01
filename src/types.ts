@@ -218,6 +218,10 @@ export interface UserProfile {
   premium: boolean;
   premiumExpiry: number | null;
   isAdmin?: boolean;
+  /** Medical college picked at sign-up (from data/pakistanColleges.ts, or typed when "Other"). */
+  college?: string;
+  /** MBBS year picked at sign-up: "1".."5" or "graduate". */
+  mbbsYear?: string;
   /** Lifetime count of MCQs the student actually answered (skipped ones don't count). Drives achievements + the admin leaderboard. */
   totalMcqsSolved?: number;
   /** Milestone -> unix ms it was unlocked, e.g. { "100": 1730000000000 }. See services/achievements.ts. */
@@ -363,7 +367,14 @@ export interface TestLeaderboardEntry {
 /** Any MCQ shape that can be reported (past-paper items may lack an explanation). */
 export type ReportableMcq = Omit<MCQ, "explanation"> & { explanation?: string };
 
-export type McqReportReason = "wrong_answer" | "wrong_explanation" | "typo_unclear" | "other";
+/** `wrong_answer` is shown to students as "Key is wrong" (id kept so older reports still load). */
+export type McqReportReason =
+  | "wrong_answer"
+  | "wrong_statement"
+  | "wrong_explanation"
+  | "out_of_syllabus"
+  | "typo_unclear"
+  | "other";
 export type McqReportStatus = "open" | "resolved" | "dismissed";
 
 /** A student's "this MCQ is wrong" report. Doc id = `${uid}_${mcqKey}` so one student can report a question once. */

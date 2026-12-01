@@ -131,7 +131,7 @@ service cloud.firestore {
         && request.resource.data.mcqKey is string
         && reportId == request.auth.uid + '_' + request.resource.data.mcqKey
         && request.resource.data.status == 'open'
-        && request.resource.data.reason in ['wrong_answer', 'wrong_explanation', 'typo_unclear', 'other']
+        && request.resource.data.reason in ['wrong_answer', 'wrong_statement', 'wrong_explanation', 'out_of_syllabus', 'typo_unclear', 'other']
         && request.resource.data.note is string && request.resource.data.note.size() <= 600
         && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 60
         && request.resource.data.question is map
@@ -236,6 +236,41 @@ service cloud.firestore {
       allow create: if request.resource.data.count == 1;
       allow update: if request.resource.data.count == resource.data.count + 1
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count', 'updatedAt', 'date']);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // MCQ activity analytics (see src/services/mcqAnalytics.ts). Signed-in students write
+    // increment-only counters when they answer MCQs; only admins can read them
+    // (Admin > Analytics: most-solved MCQs, peak solving hours).
+    // ---------------------------------------------------------------
+    match /mcq_stats/{mcqId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.attempts is int && request.resource.data.attempts >= 1 && request.resource.data.attempts <= 300
+        && request.resource.data.correct is int && request.resource.data.correct >= 0
+        && request.resource.data.correct <= request.resource.data.attempts
+        && request.resource.data.q is string && request.resource.data.q.size() <= 300
+        && request.resource.data.keys().hasOnly(['q', 'subjectId', 'moduleName', 'block', 'attempts', 'correct', 'lastAt']);
+      allow update: if isSignedIn()
+        && request.resource.data.attempts - resource.data.attempts >= 1
+        && request.resource.data.attempts - resource.data.attempts <= 300
+        && request.resource.data.correct - resource.data.correct >= 0
+        && request.resource.data.correct - resource.data.correct <= request.resource.data.attempts - resource.data.attempts
+        && request.resource.data.keys().hasOnly(['q', 'subjectId', 'moduleName', 'block', 'attempts', 'correct', 'lastAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /mcq_activity_daily/{dayId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.total is int && request.resource.data.total >= 1 && request.resource.data.total <= 300
+        && request.resource.data.hours is map && request.resource.data.subjects is map
+        && request.resource.data.keys().hasOnly(['date', 'total', 'correct', 'hours', 'subjects']);
+      allow update: if isSignedIn()
+        && request.resource.data.total - resource.data.total >= 1
+        && request.resource.data.total - resource.data.total <= 300
+        && request.resource.data.keys().hasOnly(['date', 'total', 'correct', 'hours', 'subjects']);
       allow delete: if false;
     }
   }
