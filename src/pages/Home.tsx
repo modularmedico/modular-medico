@@ -33,6 +33,7 @@ import Pill from "../components/Pill";
 import Card from "../components/Card";
 import Btn from "../components/Btn";
 import ContinueBanner from "../components/ContinueBanner";
+import ProfileCompleteBanner from "../components/ProfileCompleteBanner";
 import Achievements from "../components/Achievements";
 import { subscribeFeaturedReviews } from "../services/reviews";
 import type { ReviewDoc } from "../types";
@@ -141,6 +142,9 @@ export default function Home() {
 
   return (
     <div className="flex flex-col gap-16 pb-8">
+      {/* Signed-in students missing college / MBBS year -> prompt to fill them in */}
+      <ProfileCompleteBanner />
+
       {/* Unfinished MCQ practice / past paper -> one tap to pick it back up (localStorage) */}
       <ContinueBanner kinds={["mcq", "paper"]} />
 

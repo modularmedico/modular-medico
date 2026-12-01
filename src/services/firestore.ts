@@ -50,6 +50,11 @@ export async function ensureUserProfile(
   }
 }
 
+/** Saves the student's medical college + MBBS year (used by the homepage "complete your profile" banner). */
+export async function updateUserCollegeAndYear(uid: string, college: string, mbbsYear: string) {
+  await updateDoc(doc(db, "users", uid), { college: college.trim().slice(0, 100), mbbsYear });
+}
+
 export function subscribeUserProfile(uid: string, cb: (profile: UserProfile | null) => void) {
   const ref = doc(db, "users", uid);
   return onSnapshot(
