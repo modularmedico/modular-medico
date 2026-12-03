@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { X, Lock, MessageCircle, Crown } from "lucide-react";
 import { THEME, FONT_DISPLAY, FONT_BODY } from "../theme";
 import { useAppStore } from "../store/useAppStore";
-import { OFFER_PRICE } from "../data/offer";
+import { useOffer } from "../hooks/useOffer";
 
 // Same admin WhatsApp number the Blocks offer popup uses.
 const WHATSAPP_NUMBER = "923150651584";
@@ -18,6 +18,7 @@ interface Props {
 export default function PaidTestModal({ testName, isLoggedIn, onClose, onViewPlans }: Props) {
   const isDark = useAppStore((s) => s.isDark);
   const t = isDark ? THEME.dark : THEME.light;
+  const { price } = useOffer();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -26,7 +27,7 @@ export default function PaidTestModal({ testName, isLoggedIn, onClose, onViewPla
   }, [onClose]);
 
   const whatsapp = () => {
-    const text = `Hi! I'd like to unlock the test "${testName}" (Blocks 1, 2 & 3 for PKR ${OFFER_PRICE}).`;
+    const text = `Hi! I'd like to unlock the test "${testName}" (Blocks 1, 2 & 3 for PKR ${price}).`;
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
   };
 

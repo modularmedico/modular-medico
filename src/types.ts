@@ -5,6 +5,11 @@ export interface MCQ {
   options: string[];
   correct: number;
   explanation: string;
+  /** Where this MCQ really comes from. Carried through mixed sets (block exams, tests, custom
+   *  quizzes) so "Save MCQ" files it under its own subject, not under the mixed set. */
+  subjectId?: string;
+  moduleName?: string;
+  block?: number;
 }
 
 export interface SubjectMeta {
@@ -282,6 +287,9 @@ export interface BookmarkRecord {
   subjectId: string;
   moduleName: string;
   block: number;
+  /** Category the MCQ was filed under when saved (subject id, or "past-paper"). Older saves lack this. */
+  category?: string;
+  categoryLabel?: string;
   question: MCQ;
   createdAt: number;
 }

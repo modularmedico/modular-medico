@@ -18,6 +18,7 @@ import {
 import { db } from "../firebase";
 import type { AttemptRecord, BookmarkRecord, MCQ, UserProfile } from "../types";
 import { newlyUnlocked } from "./achievements";
+import { categoryOf } from "../utils/mcqCategory";
 
 const todayStr = () => new Date().toISOString().slice(0, 10); // YYYY-MM-DD
 const daysBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86400000);
@@ -174,10 +175,13 @@ export async function addBookmark(uid: string, subjectId: string, moduleName: st
  * allow updating an existing bookmark).
  */
 export async function saveMcq(uid: string, key: string, subjectId: string, moduleName: string, block: number, question: Omit<MCQ, "explanation"> & { explanation?: string }) {
+  const category = categoryOf(subjectId);
   await setDoc(doc(db, "users", uid, "bookmarks", key), {
     subjectId,
     moduleName,
     block,
+    category: category.id,
+    categoryLabel: category.label,
     question: {
       q: question.q,
       options: question.options,

@@ -5,6 +5,7 @@ import Pill from "../components/Pill";
 import Btn from "../components/Btn";
 import { THEME, FONT_DISPLAY } from "../theme";
 import { useAppStore, useIsPremium } from "../store/useAppStore";
+import { useOffer } from "../hooks/useOffer";
 
 const PERKS = [
   "Every MBBS subject, every module, and every block (Blocks 1–15)",
@@ -26,6 +27,7 @@ export default function Paywall() {
   const isAdmin = useAppStore((s) => s.isAdmin);
   const isPremium = useIsPremium();
   const t = isDark ? THEME.dark : THEME.light;
+  const { price } = useOffer();
 
   const isMaster = isAdmin;
 
@@ -95,7 +97,7 @@ export default function Paywall() {
 
   const handleActivateSubscription = () => {
     const messageLines = [
-      "Hi! I'd like to get Blocks 1, 2 & 3 on Modular Medico for PKR 499.",
+      `Hi! I'd like to get Blocks 1, 2 & 3 on Modular Medico for PKR ${price}.`,
       email ? `My account email: ${email}` : null,
     ].filter(Boolean);
     const waUrl = `https://wa.me/${PURCHASE_WHATSAPP_NUMBER}?text=${encodeURIComponent(messageLines.join("\n"))}`;
@@ -115,7 +117,7 @@ export default function Paywall() {
       <Card t={t} style={{ borderColor: t.gold }}>
         <div className="mb-3 flex items-center justify-between">
           <span style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 16 }}>Unlimited Practice Tier</span>
-          <Pill t={t} tone="gold">Blocks 1, 2 & 3 · PKR 499</Pill>
+          <Pill t={t} tone="gold">Blocks 1, 2 & 3 · PKR {price}</Pill>
         </div>
         <ul className="flex flex-col gap-2.5">
           {PERKS.map((p) => (

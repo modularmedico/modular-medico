@@ -20,6 +20,7 @@ import Segmented from "../components/Segmented";
 import Toggle from "../components/Toggle";
 import ContinueBanner from "../components/ContinueBanner";
 import { useStartGuard } from "../hooks/useStartGuard";
+import { useOffer } from "../hooks/useOffer";
 import { THEME, FONT_DISPLAY } from "../theme";
 import { useAppStore, useIsLoggedIn, useIsBlockUnlocked, useIsSubjectUnlocked } from "../store/useAppStore";
 import { SUBJECT_META, isSubjectId, DEFAULT_BLOCK_DEFINITIONS, type BlockDefinition } from "../data/subjects";
@@ -55,6 +56,7 @@ export default function PracticeSetup() {
   const block = Number(blockParam);
   const isDark = useAppStore((s) => s.isDark);
   const startSession = useAppStore((s) => s.startSession);
+  const { price: offerPrice } = useOffer();
   const isLoggedIn = useIsLoggedIn();
   const t = isDark ? THEME.dark : THEME.light;
   const { guard, modal } = useStartGuard();
@@ -373,7 +375,7 @@ export default function PracticeSetup() {
         </div>
         <h1 style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 22 }}>Unlock Block {block}</h1>
         <p style={{ color: t.textMuted, fontSize: 14, lineHeight: 1.5 }}>
-          Get Blocks 1, 2 & 3 for just PKR 499, or unlock full access to every block and custom exams.
+          Get Blocks 1, 2 & 3 for just PKR {offerPrice}, or unlock full access to every block and custom exams.
         </p>
         <Btn t={t} onClick={() => navigate(isLoggedIn ? "/paywall" : "/signup")}>
           {isLoggedIn ? "Unlock Full Access" : "Create Free Account"}
@@ -442,7 +444,7 @@ export default function PracticeSetup() {
           moduleName: moduleDisplayName,
           block,
           setTitle: title,
-          questions: questions.map((q) => ({ q: q.q, options: q.options, correct: q.correct, explanation: q.explanation })),
+          questions: questions.map((q) => ({ q: q.q, options: q.options, correct: q.correct, explanation: q.explanation, subjectId: q.subjectId, moduleName: q.moduleName, block: q.block })),
         },
         config
       );

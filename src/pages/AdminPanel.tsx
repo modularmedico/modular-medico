@@ -46,6 +46,7 @@ import {
   ListChecks,
   ClipboardCheck,
   MessageSquareHeart,
+  Tag,
 } from "lucide-react";
 import McqActivityPanel from "../components/admin/McqActivityPanel";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -130,6 +131,7 @@ import TestSessionsManager from "../components/admin/TestSessionsManager";
 import MockTestsManager from "../components/admin/MockTestsManager";
 import ReviewsManager from "../components/admin/ReviewsManager";
 import FirebaseUsagePanel from "../components/admin/FirebaseUsagePanel";
+import OfferPriceManager from "../components/admin/OfferPriceManager";
 import McqLeaderboard from "../components/admin/McqLeaderboard";
 import McqReportsManager from "../components/admin/McqReportsManager";
 import { subscribeOpenMcqReportCount } from "../services/mcqReports";
@@ -152,6 +154,7 @@ const ADMIN_TABS = [
   { id: "mcq_reports", label: "MCQ Reports", icon: Flag },
   { id: "mcq_leaderboard", label: "MCQ Leaderboard", icon: Trophy },
   { id: "manage_access", label: "Manage Access", icon: Users },
+  { id: "change_price", label: "Change Price", icon: Tag },
   { id: "site_stats", label: "Analytics", icon: BarChart3 },
   { id: "firebase_usage", label: "Firebase Usage", icon: HardDrive },
 ] as const;
@@ -4711,6 +4714,8 @@ export default function AdminPanel() {
       )}
 
       {activeTab === "firebase_usage" && <FirebaseUsagePanel />}
+
+      {activeTab === "change_price" && <OfferPriceManager />}
     </div>
 
   );

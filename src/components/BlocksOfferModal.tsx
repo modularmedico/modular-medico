@@ -2,19 +2,20 @@ import { useEffect, useState } from "react";
 import { X, MessageCircle, Layers } from "lucide-react";
 import { THEME, FONT_DISPLAY, FONT_BODY } from "../theme";
 import { useAppStore } from "../store/useAppStore";
-import { OFFER_PRICE, OFFER_POPUP_TITLE, OFFER_WHATSAPP_TEXT } from "../data/offer";
+import { useOffer } from "../hooks/useOffer";
 
 // Admin's WhatsApp number for handling this promo purchase manually.
 const OFFER_WHATSAPP_NUMBER = "923150651584"; // 0315 0651584, no punctuation for wa.me
 
 /**
- * Promo popup advertising "Get Block 1, 2 & 3 for PKR 499", shown once per page
+ * Promo popup advertising the Blocks 1, 2 & 3 offer (price set in Admin > Change Price), shown once per page
  * load/refresh on top of the student-facing app (mounted in Shell).
  */
 export default function BlocksOfferModal() {
   const isDark = useAppStore((s) => s.isDark);
   const t = isDark ? THEME.dark : THEME.light;
   const [open, setOpen] = useState(true);
+  const offer = useOffer();
 
   // Close on ESC
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function BlocksOfferModal() {
   if (!open) return null;
 
   const handleMessage = () => {
-    const text = OFFER_WHATSAPP_TEXT;
+    const text = offer.whatsappText;
     const waUrl = `https://wa.me/${OFFER_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -61,10 +62,10 @@ export default function BlocksOfferModal() {
         </div>
 
         <h2 style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 20, color: t.text }}>
-          {OFFER_POPUP_TITLE}
+          {offer.popupTitle}
         </h2>
         <p style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 30, color: t.gold, marginTop: 4 }}>
-          Just PKR {OFFER_PRICE}
+          Just PKR {offer.price}
         </p>
 
         <p className="mt-2 text-sm" style={{ color: t.textMuted }}>

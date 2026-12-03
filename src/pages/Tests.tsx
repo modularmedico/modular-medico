@@ -183,6 +183,9 @@ export default function Tests() {
           options: q.options,
           correct: q.correct,
           explanation: q.explanation,
+          subjectId: q.subjectId,
+          moduleName: q.moduleName,
+          block: q.block,
         })),
       },
       config

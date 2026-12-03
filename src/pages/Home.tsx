@@ -34,13 +34,15 @@ import Card from "../components/Card";
 import Btn from "../components/Btn";
 import ContinueBanner from "../components/ContinueBanner";
 import ProfileCompleteBanner from "../components/ProfileCompleteBanner";
+import EmailVerifyBanner from "../components/EmailVerifyBanner";
 import Achievements from "../components/Achievements";
 import { subscribeFeaturedReviews } from "../services/reviews";
 import type { ReviewDoc } from "../types";
 import { THEME, FONT_DISPLAY } from "../theme";
 import { useAppStore, useIsLoggedIn, useIsPremium } from "../store/useAppStore";
 import { SUBJECT_LIST, SUBJECT_META } from "../data/subjects";
-import { OFFER_CTA, OFFER_SUBLINE, START_PRACTICE_CTA } from "../data/offer";
+import { START_PRACTICE_CTA } from "../data/offer";
+import { useOffer } from "../hooks/useOffer";
 
 const SCATTER_ROTATIONS = [-4, 3, -2, 5, -6, 2, -3, 4];
 const SCATTER_SUBJECTS = SUBJECT_LIST.map((id, i) => ({ id, rotate: SCATTER_ROTATIONS[i % SCATTER_ROTATIONS.length] }));
@@ -136,6 +138,8 @@ export default function Home() {
   const t = isDark ? THEME.dark : THEME.light;
   const profile = useAppStore((s) => s.profile);
   const [openFaq, setOpenFaq] = useState(0);
+  const offer = useOffer();
+
   // Up to 5 reviews hand-picked by the admin (Admin > Reviews > "Show on homepage").
   const [reviews, setReviews] = useState<ReviewDoc[]>([]);
   useEffect(() => subscribeFeaturedReviews(setReviews), []);
@@ -143,6 +147,7 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-16 pb-8">
       {/* Signed-in students missing college / MBBS year -> prompt to fill them in */}
+      <EmailVerifyBanner />
       <ProfileCompleteBanner />
 
       {/* Unfinished MCQ practice / past paper -> one tap to pick it back up (localStorage) */}
@@ -271,9 +276,9 @@ export default function Home() {
 
           <div className="flex flex-col gap-1 pt-1">
             <Btn t={t} icon={Crown} onClick={() => navigate("/paywall")}>
-              {OFFER_CTA}
+              {offer.headline}
             </Btn>
-            <span style={{ color: t.textFaint, fontSize: 12 }}>{OFFER_SUBLINE}</span>
+            <span style={{ color: t.textFaint, fontSize: 12 }}>{offer.subline}</span>
           </div>
         </div>
 

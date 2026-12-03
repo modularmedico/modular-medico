@@ -70,7 +70,7 @@ export default function Builder() {
           moduleName: "Custom quiz",
           block: 0,
           setTitle: "Custom quiz",
-          questions: shuffled.map((q) => ({ q: q.q, options: q.options, correct: q.correct, explanation: q.explanation })),
+          questions: shuffled.map((q) => ({ q: q.q, options: q.options, correct: q.correct, explanation: q.explanation, subjectId: q.subjectId, moduleName: q.moduleName, block: q.block })),
         },
         config
       );

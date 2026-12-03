@@ -9,6 +9,7 @@ interface Props {
 export default function Toggle({ t, checked, onChange }: Props) {
   return (
     <button
+      type="button"
       onClick={() => onChange(!checked)}
       className="relative h-7 w-12 shrink-0 rounded-full transition-colors"
       style={{ backgroundColor: checked ? t.teal : t.border }}

@@ -176,6 +176,12 @@ export default function Practice() {
     navigate(exitTo);
   };
   const saveCtx = { subjectId: setRef.subjectId, moduleName: setRef.moduleName, block: setRef.block };
+  // File each MCQ under its OWN subject/module/block (mixed sets carry this per question).
+  const saveCtxFor = (q: { subjectId?: string; moduleName?: string; block?: number }) => ({
+    subjectId: q.subjectId || saveCtx.subjectId,
+    moduleName: q.moduleName || saveCtx.moduleName,
+    block: q.block ?? saveCtx.block,
+  });
   const qIndex = queue[pos];
   const question = setRef.questions[qIndex];
   const totalSteps = queue.length;
@@ -324,7 +330,7 @@ export default function Practice() {
       full={full}
       saved={saved.isSaved(setRef.questions[idx])}
       busy={saved.busyKey === mcqKey(setRef.questions[idx])}
-      onClick={() => saved.toggle(setRef.questions[idx], saveCtx)}
+      onClick={() => saved.toggle(setRef.questions[idx], saveCtxFor(setRef.questions[idx]))}
     />
   );
 
@@ -334,7 +340,7 @@ export default function Practice() {
       compact={compact}
       full={full}
       question={setRef.questions[idx]}
-      context={{ ...saveCtx, setTitle: setRef.setTitle }}
+      context={{ ...saveCtxFor(setRef.questions[idx]), setTitle: setRef.setTitle }}
     />
   );
 

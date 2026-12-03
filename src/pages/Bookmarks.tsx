@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bookmark, BookmarkX, CheckCircle2, ChevronDown, User } from "lucide-react";
 import Card from "../components/Card";
@@ -9,6 +9,7 @@ import { THEME, FONT_DISPLAY, FONT_MONO } from "../theme";
 import { useAppStore } from "../store/useAppStore";
 import { subscribeBookmarks, removeBookmark } from "../services/firestore";
 import { SUBJECT_META } from "../data/subjects";
+import { categoryOf } from "../utils/mcqCategory";
 import type { BookmarkRecord } from "../types";
 
 const sourceLabel = (b: BookmarkRecord) => {
@@ -24,6 +25,30 @@ export default function Bookmarks() {
   const t = isDark ? THEME.dark : THEME.light;
   const [bookmarks, setBookmarks] = useState<BookmarkRecord[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<string>("all");
+
+  // Group saved MCQs by category (subject / Past Papers). Older saves have no stored category,
+  // so it is derived from their subjectId.
+  const groups = useMemo(() => {
+    const map = new Map<string, { id: string; label: string; items: BookmarkRecord[] }>();
+    for (const b of bookmarks) {
+      const c = b.category ? { id: b.category, label: b.categoryLabel || categoryOf(b.category).label } : categoryOf(b.subjectId);
+      const g = map.get(c.id) ?? { id: c.id, label: c.label, items: [] };
+      g.items.push(b);
+      map.set(c.id, g);
+    }
+    // Uncategorized always last, the rest A–Z
+    return [...map.values()].sort((a, b) =>
+      a.id === "uncategorized" ? 1 : b.id === "uncategorized" ? -1 : a.label.localeCompare(b.label)
+    );
+  }, [bookmarks]);
+
+  // If the chosen category empties out (last MCQ removed), fall back to All.
+  useEffect(() => {
+    if (filter !== "all" && !groups.some((g) => g.id === filter)) setFilter("all");
+  }, [groups, filter]);
+
+  const visibleGroups = filter === "all" ? groups : groups.filter((g) => g.id === filter);
 
   useEffect(() => {
     if (!uid) return;
@@ -58,8 +83,34 @@ export default function Bookmarks() {
           </p>
         </Card>
       ) : (
-        <div className="flex flex-col gap-3">
-          {bookmarks.map((b) => {
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-wrap gap-2">
+            {[{ id: "all", label: "All", n: bookmarks.length }, ...groups.map((g) => ({ id: g.id, label: g.label, n: g.items.length }))].map((c) => {
+              const active = filter === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setFilter(c.id)}
+                  aria-pressed={active}
+                  className="rounded-full px-3 py-1.5 text-xs font-bold"
+                  style={{
+                    backgroundColor: active ? `${t.purpleStrong}18` : t.surfaceAlt,
+                    border: `1.5px solid ${active ? t.purpleStrong : t.border}`,
+                    color: active ? t.purpleStrong : t.textMuted,
+                  }}
+                >
+                  {c.label} <span style={{ fontFamily: FONT_MONO, opacity: 0.8 }}>{c.n}</span>
+                </button>
+              );
+            })}
+          </div>
+          {visibleGroups.map((g) => (
+            <section key={g.id} className="flex flex-col gap-3">
+              <h2 style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 16 }}>
+                {g.label} <span style={{ fontFamily: FONT_MONO, fontSize: 12, color: t.textFaint }}>({g.items.length})</span>
+              </h2>
+          {g.items.map((b) => {
             const open = openId === b.id;
             return (
               <Card key={b.id} t={t} className="flex flex-col gap-3">
@@ -126,6 +177,8 @@ export default function Bookmarks() {
               </Card>
             );
           })}
+            </section>
+          ))}
         </div>
       )}
     </div>

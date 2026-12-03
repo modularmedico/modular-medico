@@ -81,7 +81,7 @@ export default function MockTests() {
           moduleName: "Mock Test",
           block: mock.block,
           setTitle: `Block ${mock.block} · ${mock.name}`,
-          questions: mock.questions.map((q) => ({ q: q.q, options: q.options, correct: q.correct, explanation: q.explanation })),
+          questions: mock.questions.map((q) => ({ q: q.q, options: q.options, correct: q.correct, explanation: q.explanation, subjectId: q.subjectId, moduleName: q.moduleName, block: q.block })),
         },
         config
       );
