@@ -5,6 +5,7 @@ import AdminLayout from "./components/AdminLayout";
 import ScrollToTop from "./components/ScrollToTop";
 import Home from "./pages/Home";
 import Auth from "./pages/Auth";
+import AuthAction from "./pages/AuthAction";
 // The browse -> setup -> practice path is bundled with the app on purpose: a student tapping
 // "Start" must never depend on a separate script download (slow/flaky data, or a stale cache
 // after a deploy, used to make this exact step fail).
@@ -127,6 +128,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Auth />} />
           <Route path="/signup" element={<Auth />} />
+          <Route path="/auth-action" element={<AuthAction />} />
           <Route path="/subjects" element={<Subjects />} />
           <Route path="/subjects/block/:block" element={<RedirectToBrowse kind="mcqs" />} />
           <Route path="/browse/:kind" element={<HubBrowse />} />

@@ -14,6 +14,9 @@ export const OFFER_SUBLINE = "One-time payment · Full access to Blocks 1, 2 & 3
 /** Popup heading. */
 export const OFFER_POPUP_TITLE = "Get Block 1, 2 & 3";
 
+/** Gold badge on the paywall card. */
+export const OFFER_BADGE = "Blocks 1, 2 & 3 · PKR {price}";
+
 /** Plain secondary CTA. */
 export const START_PRACTICE_CTA = "Start Practice";
 
@@ -26,6 +29,8 @@ export interface OfferConfig {
   subline: string;
   /** Heading of the promo popup. */
   popupTitle: string;
+  /** Gold badge on the paywall card. */
+  badge: string;
 }
 
 export const DEFAULT_OFFER: OfferConfig = {
@@ -33,6 +38,7 @@ export const DEFAULT_OFFER: OfferConfig = {
   headline: OFFER_CTA,
   subline: OFFER_SUBLINE,
   popupTitle: OFFER_POPUP_TITLE,
+  badge: OFFER_BADGE,
 };
 
 export const OFFER_LIMITS = { minPrice: 1, maxPrice: 1_000_000, maxText: 160 };
@@ -54,5 +60,6 @@ export function sanitizeOffer(raw: unknown): OfferConfig {
     headline: text(r.headline, DEFAULT_OFFER.headline),
     subline: text(r.subline, DEFAULT_OFFER.subline),
     popupTitle: text(r.popupTitle, DEFAULT_OFFER.popupTitle),
+    badge: text(r.badge, DEFAULT_OFFER.badge),
   };
 }

@@ -35,6 +35,7 @@ export function useOffer() {
     headline: fillPrice(cfg.headline, price),
     subline: fillPrice(cfg.subline, price),
     popupTitle: fillPrice(cfg.popupTitle, price),
+    badge: fillPrice(cfg.badge, price),
     whatsappText: `Hi! I'd like to get Block 1, 2 & 3 for PKR ${price}.`,
   };
 }

@@ -21,6 +21,7 @@ export default function OfferPriceManager() {
   const [headline, setHeadline] = useState(DEFAULT_OFFER.headline);
   const [subline, setSubline] = useState(DEFAULT_OFFER.subline);
   const [popupTitle, setPopupTitle] = useState(DEFAULT_OFFER.popupTitle);
+  const [badge, setBadge] = useState(DEFAULT_OFFER.badge);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -36,6 +37,7 @@ export default function OfferPriceManager() {
             setHeadline(cfg.headline);
             setSubline(cfg.subline);
             setPopupTitle(cfg.popupTitle);
+            setBadge(cfg.badge);
           }
           return true;
         });
@@ -47,8 +49,8 @@ export default function OfferPriceManager() {
   const priceValid = Number.isFinite(priceNum) && priceNum >= OFFER_LIMITS.minPrice && priceNum <= OFFER_LIMITS.maxPrice;
   const dirty =
     priceValid &&
-    (Math.round(priceNum) !== saved.price || headline.trim() !== saved.headline || subline.trim() !== saved.subline || popupTitle.trim() !== saved.popupTitle);
-  const textsValid = headline.trim() && subline.trim() && popupTitle.trim();
+    (Math.round(priceNum) !== saved.price || headline.trim() !== saved.headline || subline.trim() !== saved.subline || popupTitle.trim() !== saved.popupTitle || badge.trim() !== saved.badge);
+  const textsValid = headline.trim() && subline.trim() && popupTitle.trim() && badge.trim();
 
   const save = async () => {
     setMsg(null);
@@ -56,7 +58,7 @@ export default function OfferPriceManager() {
     if (!textsValid) return setMsg({ ok: false, text: "The headline, description and popup title can't be empty." });
     setBusy(true);
     try {
-      await saveOffer({ price: priceNum, headline, subline, popupTitle });
+      await saveOffer({ price: priceNum, headline, subline, popupTitle, badge });
       setMsg({ ok: true, text: "Saved — the new price and description are now live everywhere." });
     } catch (e) {
       console.warn("Save offer failed:", e);
@@ -71,6 +73,7 @@ export default function OfferPriceManager() {
     setHeadline(DEFAULT_OFFER.headline);
     setSubline(DEFAULT_OFFER.subline);
     setPopupTitle(DEFAULT_OFFER.popupTitle);
+    setBadge(DEFAULT_OFFER.badge);
     setMsg(null);
   };
 
@@ -117,6 +120,11 @@ export default function OfferPriceManager() {
           <input value={popupTitle} maxLength={OFFER_LIMITS.maxText} onChange={(e) => setPopupTitle(e.target.value)} className={input} style={inputStyle} />
         </div>
 
+        <div>
+          <label className={label} style={{ color: t.textFaint }}>Paywall badge (gold tag on the Full MBBS Access card)</label>
+          <input value={badge} maxLength={OFFER_LIMITS.maxText} onChange={(e) => setBadge(e.target.value)} className={input} style={inputStyle} />
+        </div>
+
         <p style={{ color: t.textFaint, fontSize: 11.5, lineHeight: 1.5 }}>
           Tip: write <b style={{ fontFamily: FONT_MONO }}>{"{price}"}</b> in any text and it's replaced by the price above, so the wording and the price never get out of sync.
         </p>
@@ -145,6 +153,7 @@ export default function OfferPriceManager() {
         <span style={{ color: t.textFaint, fontSize: 11, fontFamily: FONT_MONO, letterSpacing: 1 }}>PREVIEW</span>
         <p style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 15 }}>{fillPrice(headline, pv)}</p>
         <p style={{ color: t.textMuted, fontSize: 12.5 }}>{fillPrice(subline, pv)}</p>
+        <p style={{ color: t.gold, fontSize: 12, fontWeight: 700 }}>Paywall badge: {fillPrice(badge, pv)}</p>
         <p style={{ color: t.textFaint, fontSize: 12 }}>Popup: {fillPrice(popupTitle, pv)} · Just PKR {pv}</p>
       </Card>
     </div>

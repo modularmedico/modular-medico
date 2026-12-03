@@ -9,6 +9,15 @@ import {
   browserSessionPersistence,
   sendPasswordResetEmail,
   sendEmailVerification,
+  verifyPasswordResetCode,
+  confirmPasswordReset,
+  applyActionCode,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  getAdditionalUserInfo,
+  type UserCredential,
   type User,
 } from "firebase/auth";
 import { getFirebaseAuth } from "../firebase";
@@ -124,6 +133,49 @@ export async function logIn(email: string, password: string, remember = true) {
   return cred.user;
 }
 
+export interface GoogleResult {
+  user: User;
+  /** True the first time this Google account signs in (a new student account was just created). */
+  isNew: boolean;
+}
+
+async function finishGoogle(cred: UserCredential, remember: boolean): Promise<GoogleResult> {
+  const user = cred.user;
+  const email = user.email || "";
+  try {
+    // Creates users/{uid} on first sign-in; college + MBBS year are collected later by the Home banner.
+    await ensureUserProfile(user.uid, email, user.displayName || "");
+  } catch (e) {
+    console.warn("Firestore ensureUserProfile error on Google sign-in:", e);
+  }
+  saveLoginPrefs(remember, email);
+  useAppStore.getState().setAuthUser(user.uid, email, user.displayName || "Student");
+  return { user, isNew: !!getAdditionalUserInfo(cred)?.isNewUser };
+}
+
+/** "Continue with Google". Uses a popup; if the browser blocks it, falls back to a full-page redirect. */
+export async function signInWithGoogle(remember = true): Promise<GoogleResult | null> {
+  await applyPersistence(remember);
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  try {
+    return await finishGoogle(await signInWithPopup(getFirebaseAuth(), provider), remember);
+  } catch (e) {
+    const code = (e as { code?: string })?.code;
+    if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+      await signInWithRedirect(getFirebaseAuth(), provider);
+      return null; // the page navigates away; the result is picked up by completeGoogleRedirect()
+    }
+    throw e;
+  }
+}
+
+/** Call once on the login page: finishes a Google sign-in that went through the redirect fallback. */
+export async function completeGoogleRedirect(): Promise<GoogleResult | null> {
+  const cred = await getRedirectResult(getFirebaseAuth());
+  return cred ? finishGoogle(cred, getLoginPrefs().remember) : null;
+}
+
 export async function logOut() {
   try {
     await signOut(getFirebaseAuth());
@@ -138,6 +190,15 @@ export async function logOut() {
 export async function sendPasswordReset(email: string) {
   await sendPasswordResetEmail(getFirebaseAuth(), email.trim());
 }
+
+/** Step 1 of the reset link: checks the code in the link and returns the account's email. */
+export const verifyResetCode = (code: string) => verifyPasswordResetCode(getFirebaseAuth(), code);
+
+/** Step 2: sets the new password. */
+export const confirmReset = (code: string, newPassword: string) => confirmPasswordReset(getFirebaseAuth(), code, newPassword);
+
+/** Confirms the email address from a verification link. */
+export const applyEmailCode = (code: string) => applyActionCode(getFirebaseAuth(), code);
 
 /** Re-sends the "verify your email" message to the signed-in user. */
 export async function resendVerificationEmail() {
@@ -169,6 +230,11 @@ export function authErrorMessage(err: unknown): string {
     "auth/operation-not-allowed": "Email sign-up is not enabled in Firebase Console. Please contact support.",
     "auth/admin-restricted-operation": "Sign-up is currently restricted. Please contact support.",
     "auth/unauthorized-domain": "This domain is not authorized in Firebase Auth.",
+    "auth/popup-blocked": "Your browser blocked the Google sign-in window. Please allow pop-ups and try again.",
+    "auth/cancelled-popup-request": "Google sign-in was cancelled. Please try again.",
+    "auth/account-exists-with-different-credential": "An account with this email already exists. Log in with your email and password instead.",
+    "auth/expired-action-code": "This link has expired. Please request a new one.",
+    "auth/invalid-action-code": "This link is invalid or has already been used. Please request a new one.",
     "auth/missing-email": "Please enter your email address.",
     "auth/user-disabled": "This account has been disabled. Please contact support.",
     "auth/popup-closed-by-user": "Sign-in popup was closed before completion.",

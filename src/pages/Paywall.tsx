@@ -27,7 +27,7 @@ export default function Paywall() {
   const isAdmin = useAppStore((s) => s.isAdmin);
   const isPremium = useIsPremium();
   const t = isDark ? THEME.dark : THEME.light;
-  const { price } = useOffer();
+  const { price, badge } = useOffer();
 
   const isMaster = isAdmin;
 
@@ -117,7 +117,7 @@ export default function Paywall() {
       <Card t={t} style={{ borderColor: t.gold }}>
         <div className="mb-3 flex items-center justify-between">
           <span style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 16 }}>Unlimited Practice Tier</span>
-          <Pill t={t} tone="gold">Blocks 1, 2 & 3 · PKR {price}</Pill>
+          <Pill t={t} tone="gold">{badge}</Pill>
         </div>
         <ul className="flex flex-col gap-2.5">
           {PERKS.map((p) => (
