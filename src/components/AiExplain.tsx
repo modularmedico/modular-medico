@@ -45,7 +45,10 @@ export default function AiExplain({ question, options, correct, selected, explan
     setAnswer(null);
     setError(null);
     // Same question + same mode was answered before? Show it instantly, no AI call, no rate limit.
-    const cacheKey = `ai_${m}_${hashText(question + "|" + options[correct])}`;
+    // The AI decides the right answer itself (the stored key can be wrong), so the cache is keyed on
+    // the question + its option texts only. Options are sorted so the per-student shuffle order
+    // doesn't matter. "ai2" retires older cached answers that were based on the stored key.
+    const cacheKey = `ai2_${m}_${hashText(question + "|" + [...options].sort().join("|"))}`;
     try {
       const hit = localStorage.getItem(cacheKey);
       if (hit) {

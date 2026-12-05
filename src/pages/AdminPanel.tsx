@@ -47,6 +47,7 @@ import {
   ClipboardCheck,
   MessageSquareHeart,
   Tag,
+  Wallet,
 } from "lucide-react";
 import McqActivityPanel from "../components/admin/McqActivityPanel";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -131,6 +132,7 @@ import TestSessionsManager from "../components/admin/TestSessionsManager";
 import MockTestsManager from "../components/admin/MockTestsManager";
 import ReviewsManager from "../components/admin/ReviewsManager";
 import FirebaseUsagePanel from "../components/admin/FirebaseUsagePanel";
+import OpenRouterCreditsPanel from "../components/admin/OpenRouterCreditsPanel";
 import OfferPriceManager from "../components/admin/OfferPriceManager";
 import McqLeaderboard from "../components/admin/McqLeaderboard";
 import McqReportsManager from "../components/admin/McqReportsManager";
@@ -157,6 +159,7 @@ const ADMIN_TABS = [
   { id: "change_price", label: "Change Price", icon: Tag },
   { id: "site_stats", label: "Analytics", icon: BarChart3 },
   { id: "firebase_usage", label: "Firebase Usage", icon: HardDrive },
+  { id: "ai_credits", label: "AI Credits", icon: Wallet },
 ] as const;
 
 type AdminTab = typeof ADMIN_TABS[number]["id"];
@@ -4714,6 +4717,8 @@ export default function AdminPanel() {
       )}
 
       {activeTab === "firebase_usage" && <FirebaseUsagePanel />}
+
+      {activeTab === "ai_credits" && <OpenRouterCreditsPanel />}
 
       {activeTab === "change_price" && <OfferPriceManager />}
     </div>

@@ -7,6 +7,7 @@ import { THEME, FONT_DISPLAY } from "../theme";
 import { useAppStore } from "../store/useAppStore";
 import { SUBJECT_META, type SubjectId } from "../data/subjects";
 import { matchesFilter, paperIsPlaceable, slugify } from "./hubShared";
+import { shuffleMcqs, newShuffleSeed } from "../utils/shuffleOptions";
 import { subscribePublishedPastPapers, toDrivePreviewUrl } from "../services/pastPapers";
 import type { FirestorePastPaper } from "../types";
 
@@ -31,7 +32,10 @@ export default function PastPaperSubject() {
   const [mcqIndex, setMcqIndex] = useState(0);
   const [mcqSelected, setMcqSelected] = useState<number | null>(null);
 
+  const [shuffleSeed, setShuffleSeed] = useState<number>(() => newShuffleSeed());
+
   const openPaper = (p: FirestorePastPaper) => {
+    setShuffleSeed(newShuffleSeed());
     setActivePaper(p);
     setMcqIndex(0);
     setMcqSelected(null);
@@ -78,7 +82,7 @@ export default function PastPaperSubject() {
 
   const meta = SUBJECT_META[subjectId as SubjectId] || { label: subjectId, tag: "" };
   const previewUrl = activePaper?.driveUrl ? toDrivePreviewUrl(activePaper.driveUrl) : null;
-  const activeMcqs = activePaper?.mcqs || [];
+  const activeMcqs = useMemo(() => shuffleMcqs(activePaper?.mcqs || [], shuffleSeed), [activePaper, shuffleSeed]);
   const currentMcq = activeMcqs[mcqIndex];
 
   if (!Number.isInteger(blockNum) || !subjectId) {

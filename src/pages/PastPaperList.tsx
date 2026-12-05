@@ -10,6 +10,7 @@ import ResumeModal from "../components/ResumeModal";
 import ContinueBanner from "../components/ContinueBanner";
 import Btn from "../components/Btn";
 import EndTestModal from "../components/EndTestModal";
+import { shuffleMcqs, newShuffleSeed } from "../utils/shuffleOptions";
 import { useSavedMcqs } from "../hooks/useSavedMcqs";
 import { mcqKey } from "../utils/mcqKey";
 import {
@@ -45,6 +46,7 @@ export default function PastPaperList() {
   const [allPapers, setAllPapers] = useState<FirestorePastPaper[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [activePaper, setActivePaper] = useState<FirestorePastPaper | null>(null);
+  const [shuffleSeed, setShuffleSeed] = useState<number>(() => newShuffleSeed());
 
   // Quiz state — only used when the active paper has manually-entered MCQs
   // instead of (or alongside) a Google Drive link.
@@ -60,6 +62,8 @@ export default function PastPaperList() {
   const saved = useSavedMcqs();
 
   const resetViewer = (paper: FirestorePastPaper | null, from?: PaperProgress | null) => {
+    // Resuming reuses the saved shuffle so picked answers still line up; a fresh start reshuffles.
+    setShuffleSeed(from?.seed ?? newShuffleSeed());
     setActivePaper(paper);
     setMcqIndex(from ? Math.min(from.index, Math.max(0, (paper?.mcqs?.length ?? 1) - 1)) : 0);
     setAnswers(from?.answers ?? {});
@@ -122,6 +126,7 @@ export default function PastPaperList() {
       answers,
       revealed,
       total: activeMcqsForSave.length,
+      seed: shuffleSeed,
       updatedAt: Date.now(),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,7 +147,7 @@ export default function PastPaperList() {
   }, [resumeId, loaded, papers]);
 
   const previewUrl = activePaper?.driveUrl ? toDrivePreviewUrl(activePaper.driveUrl) : null;
-  const activeMcqs = activePaper?.mcqs || [];
+  const activeMcqs = useMemo(() => shuffleMcqs(activePaper?.mcqs || [], shuffleSeed), [activePaper, shuffleSeed]);
   const currentMcq = activeMcqs[mcqIndex];
   const mcqSelected: number | null = answers[mcqIndex] ?? null;
 

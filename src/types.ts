@@ -460,5 +460,7 @@ export interface PaperProgress {
   /** MCQs whose answer was revealed with "Show answer" without picking an option. */
   revealed: Record<number, boolean>;
   total: number;
+  /** Seed of the option shuffle for this attempt, so a resumed paper shows options in the same order. */
+  seed?: number;
   updatedAt: number;
 }

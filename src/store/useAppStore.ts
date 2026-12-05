@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ActiveSetRef, AnswerRecord, PracticeConfig, UserProfile } from "../types";
 import { FREE_BLOCKS, TOTAL_BLOCKS } from "../data/subjects";
+import { shuffleSessionQuestions } from "../utils/shuffleOptions";
 
 export interface QuizSession {
   setRef: ActiveSetRef;
@@ -148,7 +149,9 @@ export const useAppStore = create<AppState>()(
       startSession: (setRef, config) =>
         set({
           session: {
-            setRef,
+            // Every new session gets its options shuffled (answer key remapped). A resumed session
+            // is read back from the persisted store and is NOT reshuffled, so saved answers stay valid.
+            setRef: { ...setRef, questions: shuffleSessionQuestions(setRef.questions) },
             config,
             queue: setRef.questions.map((_, i) => i),
             pos: 0,

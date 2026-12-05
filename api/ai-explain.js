@@ -3,12 +3,23 @@
 // free OpenRouter model to answer. The OpenRouter API key lives only in the
 // server environment (OPENROUTER_API_KEY on Vercel) and is never sent to the browser.
 
-// Hand-picked free models to fall back on if the live catalog fetch below fails,
-// or if the top live models are rate-limited / temporarily down. OpenRouter's
-// free lineup rotates over time, so this list is a safety net, not the primary source.
-// Plain instruct models (not "thinking"/reasoning models) are listed first since
-// reasoning models are the ones most likely to leak their chain-of-thought into
-// the visible answer.
+// ---------------------------------------------------------------------------------------------
+// Model strategy (credit-friendly)
+// 1. PAID_MODELS are very cheap, reliable models tried ONE AT A TIME (never raced in parallel,
+//    because every parallel call on a paid model would be billed). Roughly $0.0002 per
+//    explanation, so a $9 top-up lasts tens of thousands of requests. Verify current prices at
+//    https://openrouter.ai/models - set OPENROUTER_MODEL in Vercel to pin a different one.
+// 2. If every paid model fails (credits ran out, outage), we fall back to OpenRouter's free
+//    models so the feature keeps working, just slower / less reliably.
+// ---------------------------------------------------------------------------------------------
+const PAID_MODELS = [
+  "google/gemini-2.5-flash-lite",
+  "openai/gpt-4.1-nano",
+  "openai/gpt-4o-mini",
+  "meta-llama/llama-3.3-70b-instruct",
+];
+
+// Free safety net, used only after the paid models fail.
 const FALLBACK_FREE_MODELS = [
   "meta-llama/llama-3.3-70b-instruct:free",
   "google/gemma-3-12b-it:free",
@@ -19,17 +30,16 @@ const FALLBACK_FREE_MODELS = [
 ];
 
 // Model-name fragments associated with "thinking"/reasoning-style models, which are
-// more prone to spilling their chain-of-thought into the response body. We don't
-// exclude them outright (they're still useful fallbacks) but we try them last.
+// more prone to spilling their chain-of-thought into the response body. We try them last.
 const REASONING_MODEL_HINTS = ["think", "reasoning", "r1", "qwq", "o1", "o3"];
 
 const MODE_INSTRUCTIONS = {
   simple:
-    "Explain the correct answer to this medical question in very simple, plain words, " +
+    "Explain the TRUE correct answer to this medical question in very simple, plain words, " +
     "as if teaching a confused first-year student. Avoid jargon; define any medical term " +
     "you must use. Keep it short: 4-6 sentences.",
   analogy:
-    "Explain the correct answer to this medical question using one clear, vivid real-world " +
+    "Explain the TRUE correct answer to this medical question using one clear, vivid real-world " +
     "analogy that makes the underlying mechanism easy to picture. Explicitly connect the " +
     "analogy back to the real medical concept at the end. Keep it short: 4-6 sentences.",
   mnemonic:
@@ -37,17 +47,17 @@ const MODE_INSTRUCTIONS = {
     "that help a medical student recall the key fact(s) needed to answer this question. " +
     "Spell out exactly what each letter or word in the mnemonic stands for. Keep it focused.",
   depth:
-    "Give a thorough, in-depth explanation of this medical question: the correct answer, the " +
+    "Give a thorough, in-depth explanation of this medical question: the TRUE correct answer, the " +
     "underlying mechanism or pathophysiology, why each other option is wrong, and any " +
     "clinically relevant exam pearls. Organize it into short plain-text sections aimed at a " +
     "medical student preparing for exams.",
 };
 
-// Free OpenRouter models are frequently rate-limited or slow, so instead of trying them
-// one at a time we race a small batch in parallel and take the first good answer.
-// Worst case: 3s catalog lookup + 2 waves x 12s = 27s, under the 30s maxDuration in vercel.json.
+// Paid models answer fast, so they are tried sequentially with a short timeout each. The free
+// pool is flaky, so there we race a small batch in parallel (free calls cost nothing).
+// Worst case stays under the 30s maxDuration in vercel.json.
+const PAID_TIMEOUT_MS = 9000;
 const WAVE_SIZE = 3;
-const MAX_WAVES = 3;
 const WAVE_TIMEOUT_MS = 8000;
 // Hard budget: we must answer (even with an error) before the platform's 30s limit kills the
 // function, otherwise the browser only sees a bare, unexplained "HTTP 502".
@@ -69,7 +79,7 @@ async function handleRequest(req, res) {
   // Diagnostic: open /api/ai-explain in a browser (GET) to see what's wrong. Never reveals the key.
   if (req.method === "GET") {
     const key = process.env.OPENROUTER_API_KEY;
-    const report = { endpointDeployed: true, keySet: Boolean(key), keyValid: null, freeModelsFound: null, pinnedModel: process.env.OPENROUTER_MODEL || null };
+    const report = { endpointDeployed: true, keySet: Boolean(key), keyValid: null, freeModelsFound: null, paidModels: PAID_MODELS, pinnedModel: process.env.OPENROUTER_MODEL || null };
     if (key) {
       try {
         const k = await fetch("https://openrouter.ai/api/v1/auth/key", { headers: { Authorization: `Bearer ${key}` } });
@@ -117,26 +127,45 @@ async function handleRequest(req, res) {
   const optionsList = Array.isArray(options)
     ? options.map((opt, i) => `${String.fromCharCode(65 + i)}. ${opt}`).join("\n")
     : "";
+  const letterOf = (text) => {
+    const i = Array.isArray(options) ? options.findIndex((o) => o === text) : -1;
+    return i >= 0 ? String.fromCharCode(65 + i) : "";
+  };
+  const markedLetter = letterOf(correctAnswer);
 
+  // The stored answer key is only a hint: question banks contain wrong keys, and options may have
+  // been shuffled. The model must decide the right answer itself from medical knowledge.
   const userPrompt = [
     `Question: ${question}`,
     optionsList && `Options:\n${optionsList}`,
-    correctAnswer && `Correct answer: ${correctAnswer}`,
-    userAnswer && userAnswer !== correctAnswer && `Student's chosen (incorrect) answer: ${userAnswer}`,
-    explanation && `Existing brief explanation: ${explanation}`,
+    correctAnswer && `Answer key stored in the question bank (UNVERIFIED, may be wrong): ${markedLetter ? `${markedLetter}. ` : ""}${correctAnswer}`,
+    userAnswer && `Option the student picked: ${letterOf(userAnswer) ? `${letterOf(userAnswer)}. ` : ""}${userAnswer}`,
+    explanation && `Existing brief explanation (UNVERIFIED, may be wrong): ${explanation}`,
   ]
     .filter(Boolean)
     .join("\n\n");
 
+  const hasOptions = Array.isArray(options) && options.length > 1;
   const systemPrompt =
     `You are a friendly, encouraging medical school tutor helping a student understand an MCQ ` +
-    `they just practiced. ${MODE_INSTRUCTIONS[mode]}\n\n` +
-    `Critical output rules: reply with ONLY the final explanation itself, and nothing else. ` +
+    `they just practiced.\n\n` +
+    `ACCURACY RULE (most important): the answer key and existing explanation you are given come ` +
+    `from a question bank that sometimes contains mistakes. Do NOT trust them. Work out the ` +
+    `correct answer yourself from standard, current medical knowledge (textbook consensus), ` +
+    `then explain THAT answer. If your answer differs from the stored key, go with your own ` +
+    `answer and never defend the stored key.\n\n` +
+    `TASK: ${MODE_INSTRUCTIONS[mode]}\n\n` +
+    (hasOptions
+      ? `Output format: the VERY FIRST line must be exactly "ANSWER: X" where X is the single ` +
+        `letter of the option you determined to be correct (for example "ANSWER: C"). Then a blank ` +
+        `line, then the explanation. In the explanation refer to options by their TEXT, never by ` +
+        `letter, because the option order is shuffled for each student.\n\n`
+      : "") +
+    `Critical output rules: besides the ANSWER line, reply with ONLY the final explanation itself. ` +
     `Do not show your reasoning, planning, or thinking process. Do not include meta-commentary ` +
     `such as "Here's a thinking process", "Let me analyze this", numbered analysis steps, or ` +
-    `any restatement of these instructions. Do not use <think> tags. Start your reply directly ` +
-    `with the explanation itself, as if speaking straight to the student. Respond in plain text ` +
-    `only - no markdown symbols like asterisks, hashes, or bullet dashes.`;
+    `any restatement of these instructions. Do not use <think> tags. Speak straight to the student. ` +
+    `Respond in plain text only - no markdown symbols like asterisks, hashes, or bullet dashes.`;
 
   const apiKeyHeaders = {
     "Content-Type": "application/json",
@@ -157,8 +186,11 @@ async function handleRequest(req, res) {
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt },
           ],
-          temperature: mode === "mnemonic" ? 0.9 : 0.6,
-          max_tokens: mode === "depth" ? 650 : 320,
+          // Low temperature = more reliable answer-picking; mnemonics can be a bit more creative.
+          temperature: mode === "mnemonic" ? 0.7 : 0.2,
+          max_tokens: mode === "depth" ? 700 : 380,
+          // Among providers serving this model, use the cheapest one.
+          provider: { sort: "price" },
           // Ask OpenRouter to strip chain-of-thought tokens so only the final answer comes back.
           ...(withReasoning ? { reasoning: { exclude: true } } : {}),
         }),
@@ -180,21 +212,60 @@ async function handleRequest(req, res) {
 
     const data = await r.json();
     const raw = data?.choices?.[0]?.message?.content?.trim();
-    const text = raw ? cleanExplanation(raw) : "";
+    let text = raw ? cleanExplanation(raw) : "";
+    if (!text) throw new Error(`${model}: empty response`);
+
+    // Pull out the model's own verdict ("ANSWER: C") and drop that line from the visible text.
+    let modelLetter = "";
+    const m = /^\s*ANSWER\s*[:\-]\s*\(?([A-Za-z])\)?\.?[^\n]*\n?/i.exec(text);
+    if (m) {
+      modelLetter = m[1].toUpperCase();
+      text = text.slice(m[0].length).trim();
+    }
     if (!text) throw new Error(`${model}: empty response`);
     if (looksLikeLeakedReasoning(text)) throw new Error(`${model}: response looked like leaked reasoning`);
-    return { answer: text, model };
+
+    // If the AI disagrees with the stored key, say so up front so the student is not misled.
+    const optionCount = Array.isArray(options) ? options.length : 0;
+    const idx = modelLetter ? modelLetter.charCodeAt(0) - 65 : -1;
+    if (idx >= 0 && idx < optionCount && modelLetter !== markedLetter) {
+      text =
+        `Heads up: the answer marked in this question looks incorrect. ` +
+        `The correct answer is: ${options[idx]}\n\n` +
+        text;
+    }
+    return { answer: text, model, keyDisagreement: idx >= 0 && idx < optionCount && modelLetter !== markedLetter };
   };
 
-  // OPENROUTER_MODEL (optional env var) pins a preferred model, tried first. Useful if you
-  // add credits and want a faster/more reliable paid model than the free pool.
+  // OPENROUTER_MODEL (optional env var) pins a preferred model, tried first.
   const pinned = (process.env.OPENROUTER_MODEL || "").trim();
-  const candidates = await getModelCandidates(apiKey);
-  const ordered = pinned ? [pinned, ...candidates.filter((m) => m !== pinned)] : candidates;
+  const paidOrder = pinned ? [pinned, ...PAID_MODELS.filter((m) => m !== pinned)] : PAID_MODELS;
 
   const failures = [];
-  for (let wave = 0; wave < MAX_WAVES; wave++) {
-    const batch = ordered.slice(wave * WAVE_SIZE, (wave + 1) * WAVE_SIZE);
+
+  // Phase 1: paid models, strictly one at a time so a request is never billed twice.
+  for (const model of paidOrder) {
+    const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+    if (remaining < 4000) break;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.min(PAID_TIMEOUT_MS, remaining));
+    try {
+      const result = await callModel(model, controller.signal);
+      res.status(200).json(result);
+      return;
+    } catch (e) {
+      failures.push(e && e.message ? e.message : `${model}: request failed`);
+      // Out of credits / bad key: no point trying more paid models, go straight to free ones.
+      if (/HTTP (401|402|403)/.test(failures[failures.length - 1])) break;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Phase 2: free models as a fallback, raced in small parallel waves (free = no cost).
+  const freeOrder = await getModelCandidates(apiKey);
+  for (let wave = 0; wave < 2; wave++) {
+    const batch = freeOrder.slice(wave * WAVE_SIZE, (wave + 1) * WAVE_SIZE);
     if (batch.length === 0) break;
     const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
     if (remaining < 3000) break;
@@ -214,7 +285,7 @@ async function handleRequest(req, res) {
       res.status(200).json(winner);
       return;
     } catch {
-      /* every model in this wave failed — try the next wave */
+      /* every model in this wave failed - try the next wave */
     } finally {
       clearTimeout(timer);
     }
@@ -228,8 +299,8 @@ async function handleRequest(req, res) {
     : authProblem
     ? "The OpenRouter API key was rejected (HTTP 401/403). Check OPENROUTER_API_KEY in Vercel and redeploy."
     : creditProblem
-    ? "OpenRouter says this key has no credits for that model (HTTP 402). Try again or add credits."
-    : "All free AI models are busy or rate-limited right now. Please try again in a moment.";
+    ? "The OpenRouter account is out of credits (HTTP 402) and the free models are busy. Add credits at openrouter.ai/credits or try again in a moment."
+    : "The AI models are busy or rate-limited right now. Please try again in a moment.";
   res.status(502).json({ error: `${message} (${failures.slice(-3).join("; ") || "no models available"})` });
 }
 

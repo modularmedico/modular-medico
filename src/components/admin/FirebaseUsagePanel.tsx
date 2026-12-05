@@ -113,7 +113,7 @@ export default function FirebaseUsagePanel() {
                     {data.firestoreStorage.breakdown.map((b) => (
                       <div key={b.collection} className="flex justify-between text-xs" style={{ color: t.textMuted }}>
                         <span style={{ fontFamily: FONT_MONO }}>{b.collection}</span>
-                        <span>{b.docs.toLocaleString()} docs \u00b7 ~{fmtBytes(b.estBytes)}</span>
+                        <span>{b.docs.toLocaleString()} docs {"\u00b7"} ~{fmtBytes(b.estBytes)}</span>
                       </div>
                     ))}
                   </div>
