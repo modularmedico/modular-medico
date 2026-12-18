@@ -94,7 +94,7 @@ export default function CollegeSelect({ t, value, onChange }: Props) {
               </div>
             ))}
             {groups.length === 0 && (
-              <p className="px-3 py-3 text-xs" style={{ color: t.textFaint }}>No match - choose “{OTHER_COLLEGE}” below.</p>
+              <p className="px-3 py-3 text-xs" style={{ color: t.textFaint }}>No match found. Use “My college isn't listed” below to type it yourself.</p>
             )}
             <button
               type="button"
@@ -102,7 +102,7 @@ export default function CollegeSelect({ t, value, onChange }: Props) {
               className="w-full px-3 py-2.5 text-left text-sm font-bold"
               style={{ color: t.teal, borderTop: `1px solid ${t.border}` }}
             >
-              {OTHER_COLLEGE}
+              + My college isn't listed - type it manually
             </button>
           </div>
         </div>

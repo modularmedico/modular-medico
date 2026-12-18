@@ -14,9 +14,11 @@ import {
   serverTimestamp,
   Timestamp,
   runTransaction,
+  writeBatch,
+  increment,
 } from "firebase/firestore";
 import { db } from "../firebase";
-import type { AttemptRecord, BookmarkRecord, MCQ, UserProfile } from "../types";
+import type { AttemptRecord, BookmarkRecord, MCQ, UserProfile, WrongMcqRecord } from "../types";
 import { newlyUnlocked } from "./achievements";
 import { categoryOf } from "../utils/mcqCategory";
 
@@ -194,6 +196,79 @@ export async function saveMcq(uid: string, key: string, subjectId: string, modul
 
 export async function removeBookmark(uid: string, bookmarkId: string) {
   await deleteDoc(doc(db, "users", uid, "bookmarks", bookmarkId));
+}
+
+/* ------------------------- Wrong MCQs dashboard ------------------------- */
+
+export interface WrongMcqInput {
+  key: string;
+  subjectId: string;
+  moduleName: string;
+  block: number;
+  question: Omit<MCQ, "explanation"> & { explanation?: string };
+  selected: number | null;
+}
+
+/**
+ * Called when a quiz finishes: files every MCQ answered wrongly under users/{uid}/wrongMcqs/{key}
+ * (counting repeat mistakes) and removes the ones the student has now answered correctly.
+ * Best-effort - never blocks or breaks finishing a quiz.
+ */
+export async function recordWrongMcqs(uid: string, wrong: WrongMcqInput[], correctKeys: string[]): Promise<void> {
+  if (wrong.length === 0 && correctKeys.length === 0) return;
+  try {
+    const ops: Array<(b: ReturnType<typeof writeBatch>) => void> = [];
+    const now = Date.now();
+    for (const w of wrong) {
+      const category = categoryOf(w.subjectId);
+      ops.push((b) =>
+        b.set(
+          doc(db, "users", uid, "wrongMcqs", w.key),
+          {
+            subjectId: w.subjectId,
+            moduleName: w.moduleName,
+            block: w.block,
+            category: category.id,
+            categoryLabel: category.label,
+            question: {
+              q: w.question.q,
+              options: w.question.options,
+              correct: w.question.correct,
+              explanation: w.question.explanation || "",
+            },
+            selected: w.selected,
+            wrongCount: increment(1),
+            lastWrongAt: now,
+          },
+          { merge: true }
+        )
+      );
+    }
+    for (const k of correctKeys) ops.push((b) => b.delete(doc(db, "users", uid, "wrongMcqs", k)));
+    for (let i = 0; i < ops.length; i += 400) {
+      const batch = writeBatch(db);
+      ops.slice(i, i + 400).forEach((op) => op(batch));
+      await batch.commit();
+    }
+  } catch (e) {
+    console.warn("Recording wrong MCQs failed (non-critical):", e);
+  }
+}
+
+export function subscribeWrongMcqs(uid: string, cb: (items: WrongMcqRecord[]) => void) {
+  const q = query(collection(db, "users", uid, "wrongMcqs"), orderBy("lastWrongAt", "desc"));
+  return onSnapshot(
+    q,
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WrongMcqRecord, "id">) }))),
+    (err) => {
+      console.warn("Firestore subscribeWrongMcqs error:", err.message);
+      cb([]);
+    }
+  );
+}
+
+export async function removeWrongMcq(uid: string, id: string) {
+  await deleteDoc(doc(db, "users", uid, "wrongMcqs", id));
 }
 
 export async function setPremium(uid: string, months = 1) {

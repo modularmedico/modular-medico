@@ -294,6 +294,22 @@ export interface BookmarkRecord {
   createdAt: number;
 }
 
+/** An MCQ the student answered wrongly (users/{uid}/wrongMcqs/{mcqKey}); removed once answered correctly. */
+export interface WrongMcqRecord {
+  id: string;
+  subjectId: string;
+  moduleName: string;
+  block: number;
+  category?: string;
+  categoryLabel?: string;
+  question: MCQ;
+  /** The option the student picked the last time they got it wrong. */
+  selected: number | null;
+  /** How many times it has been answered wrongly. */
+  wrongCount: number;
+  lastWrongAt: number;
+}
+
 export type PaymentProvider = "jazzcash" | "easypaisa";
 
 export interface ImportResult {

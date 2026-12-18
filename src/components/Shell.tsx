@@ -23,6 +23,7 @@ import {
   NotebookText,
   ClipboardList,
   FileStack,
+  XCircle,
 } from "lucide-react";
 import Logomark from "./Logomark";
 import Footer from "./Footer";
@@ -42,6 +43,7 @@ const NAV_ITEMS = [
 // Secondary links — shown in the hamburger drawer (mobile) and desktop sidebar, but
 // not in the 5-slot bottom mobile tab bar (kept lean on purpose).
 const SECONDARY_NAV_ITEMS = [
+  { to: "/wrong-mcqs", label: "Wrong MCQs", icon: XCircle },
   { to: "/lectures", label: "Lectures", icon: Video },
   { to: "/ospe-books", label: "OSPE Material", icon: BookMarked },
   { to: "/study-notes", label: "Books & Study Notes", icon: NotebookText },

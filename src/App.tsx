@@ -20,6 +20,7 @@ const Search = lazy(() => import("./pages/Search"));
 const Results = lazy(() => import("./pages/Results"));
 const Builder = lazy(() => import("./pages/Builder"));
 const Bookmarks = lazy(() => import("./pages/Bookmarks"));
+const WrongMcqs = lazy(() => import("./pages/WrongMcqs"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Lectures = lazy(() => import("./pages/Lectures"));
 const OspeBooks = lazy(() => import("./pages/OspeBooks"));
@@ -145,6 +146,7 @@ export default function App() {
           <Route path="/results" element={<Results />} />
           <Route path="/builder" element={<Builder />} />
           <Route path="/bookmarks" element={<Bookmarks />} />
+          <Route path="/wrong-mcqs" element={<WrongMcqs />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/lectures" element={<Lectures />} />
           <Route path="/ospe-books" element={<OspeBooks />} />

@@ -50,6 +50,12 @@ service cloud.firestore {
         allow read, create, delete: if isOwner(uid);
         allow update: if false;
       }
+
+      // MCQs the student answered wrongly (Wrong MCQs dashboard); upserted on quiz finish,
+      // deleted once answered correctly or dismissed.
+      match /wrongMcqs/{mcqId} {
+        allow read, create, update, delete: if isOwner(uid);
+      }
     }
 
     // ---------------------------------------------------------------

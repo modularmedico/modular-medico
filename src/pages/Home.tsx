@@ -36,6 +36,7 @@ import ContinueBanner from "../components/ContinueBanner";
 import ProfileCompleteBanner from "../components/ProfileCompleteBanner";
 import EmailVerifyBanner from "../components/EmailVerifyBanner";
 import Achievements from "../components/Achievements";
+import WrongMcqsDashboard from "../components/WrongMcqsDashboard";
 import { subscribeFeaturedReviews } from "../services/reviews";
 import type { ReviewDoc } from "../types";
 import { THEME, FONT_DISPLAY } from "../theme";
@@ -159,6 +160,9 @@ export default function Home() {
           <Achievements t={t} total={profile?.totalMcqsSolved ?? 0} unlocked={profile?.achievements} compact />
         </section>
       )}
+
+      {/* Wrong MCQs dashboard (signed-in students) */}
+      {isLoggedIn && <WrongMcqsDashboard t={t} />}
 
       {/* First thing students see: the 3 main boxes */}
       <section className="flex flex-col gap-4">

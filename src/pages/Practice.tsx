@@ -33,7 +33,7 @@ import { mcqKey } from "../utils/mcqKey";
 import { THEME, FONT_DISPLAY, FONT_MONO } from "../theme";
 import { useAppStore } from "../store/useAppStore";
 import { SUBJECT_META } from "../data/subjects";
-import { recordQuizAttempt } from "../services/firestore";
+import { recordQuizAttempt, recordWrongMcqs } from "../services/firestore";
 import { finishTestAttempt } from "../services/testLeaderboard";
 import { recordMcqsSolved } from "../services/mcqAnalytics";
 import type { AnswerRecord } from "../types";
@@ -282,37 +282,63 @@ export default function Practice() {
     setFinishing(true);
     const answers: AnswerRecord[] = setRef.questions.map((_, i) => rec[i] || { selected: null, correct: false });
     setLastResult(setRef, answers);
-    if (uid) {
-      const correctCount = answers.filter((a) => a.correct).length;
-      recordQuizAttempt(uid, {
-        subjectId: setRef.subjectId,
-        moduleName: setRef.moduleName,
-        block: setRef.block,
-        setTitle: setRef.setTitle,
-        total: answers.length,
-        answered: answers.filter((a) => a.selected !== null && a.selected !== undefined).length,
-        correct: correctCount,
-        scorePct: Math.round((correctCount / answers.length) * 100),
-      }).catch(() => {
-        /* non-fatal — the local result still shows even if the write fails */
-      });
-    }
-    // Per-MCQ + time-of-day analytics for the admin (answered MCQs only; admin previews aren't counted).
-    if (uid && !isAdmin) {
-      const solved = setRef.questions
-        .map((mq, i) => ({ mq, a: answers[i] }))
-        .filter(({ a }) => a.selected !== null && a.selected !== undefined)
-        .map(({ mq, a }) => ({ q: mq.q, options: mq.options, isCorrect: a.correct }));
-      void recordMcqsSolved(solved, { subjectId: setRef.subjectId, moduleName: setRef.moduleName, block: setRef.block });
-    }
-    // Test Series sessions also post their score to the leaderboard (admin previews don't).
-    if (uid && !isAdmin && setRef.moduleId.startsWith("test-")) {
-      finishTestAttempt({
-        testId: setRef.moduleId.slice("test-".length),
-        uid,
-        correct: answers.filter((a) => a.correct).length,
-        total: answers.length,
-      });
+    // Saving attempts / analytics / wrong MCQs is best-effort: a failure here must never stop the
+    // student from submitting and reaching their results.
+    try {
+      if (uid) {
+        const correctCount = answers.filter((a) => a.correct).length;
+        recordQuizAttempt(uid, {
+          subjectId: setRef.subjectId,
+          moduleName: setRef.moduleName,
+          block: setRef.block,
+          setTitle: setRef.setTitle,
+          total: answers.length,
+          answered: answers.filter((a) => a.selected !== null && a.selected !== undefined).length,
+          correct: correctCount,
+          scorePct: Math.round((correctCount / answers.length) * 100),
+        }).catch(() => {
+          /* non-fatal — the local result still shows even if the write fails */
+        });
+      }
+      // Wrong MCQs dashboard: file the MCQs answered wrongly, clear the ones now answered correctly.
+      if (uid) {
+        const wrong: Parameters<typeof recordWrongMcqs>[1] = [];
+        const correctKeys: string[] = [];
+        const seen = new Set<string>();
+        setRef.questions.forEach((mq, i) => {
+          const a = answers[i];
+          if (!a || a.selected === null || a.selected === undefined) return;
+          const key = mcqKey(mq);
+          if (seen.has(key)) return;
+          seen.add(key);
+          if (a.correct) {
+            correctKeys.push(key);
+          } else {
+            const ctx = saveCtxFor(mq);
+            wrong.push({ key, ...ctx, question: mq, selected: a.selected });
+          }
+        });
+        void recordWrongMcqs(uid, wrong, correctKeys);
+      }
+      // Per-MCQ + time-of-day analytics for the admin (answered MCQs only; admin previews aren't counted).
+      if (uid && !isAdmin) {
+        const solved = setRef.questions
+          .map((mq, i) => ({ mq, a: answers[i] }))
+          .filter(({ a }) => a.selected !== null && a.selected !== undefined)
+          .map(({ mq, a }) => ({ q: mq.q, options: mq.options, isCorrect: a.correct }));
+        void recordMcqsSolved(solved, { subjectId: setRef.subjectId, moduleName: setRef.moduleName, block: setRef.block });
+      }
+      // Test Series sessions also post their score to the leaderboard (admin previews don't).
+      if (uid && !isAdmin && setRef.moduleId.startsWith("test-")) {
+        finishTestAttempt({
+          testId: setRef.moduleId.slice("test-".length),
+          uid,
+          correct: answers.filter((a) => a.correct).length,
+          total: answers.length,
+        });
+      }
+    } catch (e) {
+      console.warn("Post-quiz bookkeeping failed (non-critical):", e);
     }
     clearSession();
     navigate("/results");
