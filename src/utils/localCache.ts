@@ -88,12 +88,12 @@ export function cachePurgePrefix(prefixes: string[]): void {
   }
 }
 
-function dedupedFetch<T>(key: string, fetcher: () => Promise<T>, ttlMs: number): Promise<T> {
+function dedupedFetch<T>(key: string, fetcher: () => Promise<T>, ttlMs: number, isUsable?: (v: T) => boolean): Promise<T> {
   const existing = inflight.get(key) as Promise<T> | undefined;
   if (existing) return existing;
   const p = fetcher()
     .then((fresh) => {
-      cacheSet(key, fresh, ttlMs);
+      if (!isUsable || isUsable(fresh)) cacheSet(key, fresh, ttlMs);
       return fresh;
     })
     .finally(() => {
@@ -176,16 +176,22 @@ export function cacheThenFetch<T>(
    */
   freshMs: number = 0,
   /** Called when the fetch fails and there was no cached value to show (lets the UI offer Retry). */
-  onError?: (err: unknown) => void
+  onError?: (err: unknown) => void,
+  /**
+   * Values that fail this check (e.g. an index with zero questions) are never written to the cache
+   * and are ignored if an older build already cached one — so a bad/empty answer can't stick.
+   */
+  isUsable?: (v: T) => boolean
 ): () => void {
   let cancelled = false;
-  const cached = cacheGet<T>(key);
+  const rawCached = cacheGet<T>(key);
+  const cached = rawCached !== null && (!isUsable || isUsable(rawCached)) ? rawCached : null;
   if (cached !== null) {
     cb(cached);
     const savedAt = readEnvelope<T>(key)?.savedAt ?? 0;
     if (freshMs > 0 && Date.now() - savedAt < freshMs) return () => {};
   }
-  dedupedFetch(key, fetcher, ttlMs)
+  dedupedFetch(key, fetcher, ttlMs, isUsable)
     .then((fresh) => {
       if (!cancelled) cb(fresh);
     })

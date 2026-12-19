@@ -645,6 +645,15 @@ export default function HubBrowse() {
           <p className="max-w-sm text-xs" style={{ color: t.textMuted }}>
             {emptyText}
           </p>
+          {kind === "mcqs" && (
+            <button
+              onClick={() => setAttempt((n) => n + 1)}
+              className="mt-1 text-xs font-bold underline"
+              style={{ color: t.teal }}
+            >
+              Should be MCQs here? Reload
+            </button>
+          )}
         </div>
       )}
 

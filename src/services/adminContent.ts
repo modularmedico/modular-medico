@@ -9,6 +9,7 @@ import {
   where,
   orderBy,
   getDocs,
+  getDocsFromServer,
   documentId,
   getCountFromServer,
   setDoc,
@@ -1399,6 +1400,8 @@ function liveBankIfFresh(): FirestoreQuestion[] | null {
 // Old per-topic/per-difficulty cache entries are orphaned by the scope-level keys below;
 // clear them once so they stop eating localStorage quota.
 cachePurgePrefix(["pubBlock_", "pubModuleExam_", "pubBlockExam_", "idx_blockOutline_"]);
+// idx2_* indexes may have captured an empty/partial offline snapshot — retire them so every device refetches.
+cachePurgePrefix(["idx2_block_", "idx2_subject_"]);
 
 /**
  * Downloads one scope's questions as 4 parallel batches instead of one big request.
@@ -1406,6 +1409,11 @@ cachePurgePrefix(["pubBlock_", "pubModuleExam_", "pubBlockExam_", "idx_blockOutl
  * possible id, so nothing is missed. Each batch is ~1/4 of the data, so a large scope
  * arrives noticeably faster. If the batched query isn't allowed (e.g. an index issue), it
  * quietly falls back to the original single query.
+ *
+ * SERVER-ONLY on purpose: plain getDocs() on a flaky connection silently answers from the
+ * on-device (IndexedDB) cache — often an EMPTY or PARTIAL snapshot — instead of failing. That
+ * made students see "Coming Soon" for blocks full of MCQs, and the empty result then got cached.
+ * getDocsFromServer() throws when it can't reach the server, so the UI shows Retry instead.
  */
 // Firestore auto-ids are base62 (0-9, A-Z, a-z in ASCII order). The old 3 bounds ("E","M","U")
 // put ~50% of all ids (U..z incl. every lowercase letter) in the LAST batch, so the "4 parallel
@@ -1423,12 +1431,12 @@ async function fetchScopeInParallel(clauses: QueryConstraint[]): Promise<Firesto
       [where(documentId(), ">=", b[b.length - 1])],
     ];
     const parts = await Promise.all(
-      ranges.map((r) => getDocs(query(collection(db, "questions"), ...clauses, ...r)))
+      ranges.map((r) => getDocsFromServer(query(collection(db, "questions"), ...clauses, ...r)))
     );
     return parts.flatMap(toQuestions);
   } catch (err) {
     console.warn("Parallel question fetch failed, using a single query instead:", err);
-    return toQuestions(await getDocs(query(collection(db, "questions"), ...clauses)));
+    return toQuestions(await getDocsFromServer(query(collection(db, "questions"), ...clauses)));
   }
 }
 
@@ -1824,7 +1832,7 @@ async function countPublished(...clauses: QueryConstraint[]): Promise<number> {
   } catch (err) {
     // Aggregation unavailable (older SDK / transient) — fall back to counting documents.
     console.warn("count() aggregation failed, counting documents instead:", err);
-    const snap = await getDocs(q);
+    const snap = await getDocsFromServer(q);
     return snap.size;
   }
 }
@@ -2000,7 +2008,10 @@ async function fetchRowsSlim(filters: SlimFilter[], blockHint = 0): Promise<Fire
       }
     );
     if (!res.ok) throw new Error(`runQuery ${res.status}`);
-    const rows = (await res.json()) as { document?: { name: string; fields?: Record<string, any> } }[];
+    const rows = (await res.json()) as { document?: { name: string; fields?: Record<string, any> }; error?: unknown }[];
+    // A streamed runQuery can fail midway with a 200 + {error}. Treat it as a failure, never as "no rows".
+    const bad = rows.find((r) => r.error);
+    if (bad) throw new Error(`runQuery stream error: ${JSON.stringify(bad.error)}`);
     const str = (f: any) => (f?.stringValue as string | undefined) ?? "";
     return rows
       .filter((r) => r.document)
@@ -2027,15 +2038,31 @@ async function fetchRowsSlim(filters: SlimFilter[], blockHint = 0): Promise<Fire
   }
 }
 
-async function loadBlockIndex(block: number): Promise<BlockIndex> {
-  const deleted = getDeletedQuestionIds();
-  let fsQuestions: FirestoreQuestion[];
+/**
+ * Slim REST fetch with safety nets: an EMPTY answer is double-checked against the server's own
+ * count (so a bad/blocked response can never masquerade as "no MCQs"), and any failure falls back
+ * to the full server-only SDK query. Throws if the server can't be reached at all.
+ */
+async function fetchRowsVerified(filters: SlimFilter[], blockHint = 0): Promise<FirestoreQuestion[]> {
+  const clauses = [where("status", "==", "published"), ...filters.map((f) => where(f.field, "==", f.value))];
+  let rows: FirestoreQuestion[] | null = null;
   try {
-    fsQuestions = await fetchRowsSlim([{ field: "block", value: block }], block);
+    rows = await fetchRowsSlim(filters, blockHint);
   } catch (err) {
     console.warn("Slim index fetch failed, falling back to full documents:", err);
-    fsQuestions = await fetchScopeInParallel([where("status", "==", "published"), where("block", "==", block)]);
   }
+  if (rows && rows.length > 0) return rows;
+  if (rows) {
+    const n = (await getCountFromServer(query(collection(db, "questions"), ...clauses))).data().count;
+    if (n === 0) return [];
+    console.warn(`Slim fetch returned 0 rows but the server counts ${n}; using full query.`);
+  }
+  return fetchScopeInParallel(clauses);
+}
+
+async function loadBlockIndex(block: number): Promise<BlockIndex> {
+  const deleted = getDeletedQuestionIds();
+  let fsQuestions: FirestoreQuestion[] = await fetchRowsVerified([{ field: "block", value: block }], block);
   fsQuestions = fsQuestions.filter((fq) => !deleted.has(fq.id.toLowerCase().trim()));
   const local = getLocalQuestions().filter((lq) => lq.status === "published" && lq.block === block);
   const defs = DEFAULT_QUESTIONS.filter(
@@ -2059,7 +2086,18 @@ export function subscribeBlockIndex(
 ) {
   const localOnly = () =>
     buildBlockIndex(block, localAndSeedPublished().filter((q) => q.block === block));
-  return cacheThenFetch<BlockIndex>(`idx2_block_${block}`, () => loadBlockIndex(block), cb, onError ? undefined : localOnly, 7 * ONE_DAY, freshMs, onError);
+  // An index with zero questions is never cached or served from cache: it is cheap to re-check and
+  // must never stick (that was the "Coming Soon" bug).
+  return cacheThenFetch<BlockIndex>(
+    `idx3_block_${block}`,
+    () => loadBlockIndex(block),
+    cb,
+    onError ? undefined : localOnly,
+    7 * ONE_DAY,
+    freshMs,
+    onError,
+    (idx) => idx.outline.total > 0
+  );
 }
 
 export interface SubjectModuleRow {
@@ -2092,16 +2130,10 @@ export function subscribeSubjectModules(
     return Array.from(map.values());
   };
   return cacheThenFetch<SubjectModuleRow[]>(
-    `idx2_subject_${subjectId}`,
+    `idx3_subject_${subjectId}`,
     async () => {
       const deleted = getDeletedQuestionIds();
-      let fsQuestions: FirestoreQuestion[];
-      try {
-        fsQuestions = await fetchRowsSlim([{ field: "subjectId", value: subjectId }]);
-      } catch (err) {
-        console.warn("Slim subject fetch failed, falling back to full documents:", err);
-        fsQuestions = await fetchScopeInParallel([where("status", "==", "published"), where("subjectId", "==", subjectId)]);
-      }
+      let fsQuestions: FirestoreQuestion[] = await fetchRowsVerified([{ field: "subjectId", value: subjectId }]);
       fsQuestions = fsQuestions.filter((fq) => !deleted.has(fq.id.toLowerCase().trim()));
       return aggregate(mergeQuestionSources([], getLocalQuestions().filter((lq) => lq.status === "published" && lq.subjectId === subjectId), fsQuestions));
     },
@@ -2109,7 +2141,8 @@ export function subscribeSubjectModules(
     onError ? undefined : () => aggregate(localAndSeedPublished()),
     7 * ONE_DAY,
     BLOCK_INDEX_FRESH_MS,
-    onError
+    onError,
+    (rows) => rows.length > 0
   );
 }
 
